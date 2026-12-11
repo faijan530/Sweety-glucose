@@ -13,8 +13,20 @@ export function getSlotLabel(timeSlot) {
   return SLOT_LABEL_MAP[timeSlot] || timeSlot;
 }
 
+export function getGlucoseBadgeClass(value) {
+  if (value < 70) return 'bg-sky-50 text-sky-700 ring-sky-600/20';
+  if (value <= 140) return 'bg-emerald-50 text-emerald-700 ring-emerald-600/20';
+  return 'bg-amber-50 text-amber-800 ring-amber-600/20';
+}
+
 export function getTodayDateString() {
-  return new Date().toISOString().slice(0, 10);
+  const timeZone = import.meta.env.VITE_APP_TIMEZONE || 'UTC';
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
 }
 
 export function formatMonthYear(year, month) {

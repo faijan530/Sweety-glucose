@@ -16,9 +16,7 @@ export default function ReadingForm({
   const today = getTodayDateString();
   const isEditing = Boolean(initialData);
 
-  const [date, setDate] = useState(
-    initialData?.date || defaultDate || today
-  );
+  const [date, setDate] = useState(initialData?.date || defaultDate || today);
   const [timeSlot, setTimeSlot] = useState(
     initialData?.timeSlot || TIME_SLOT_OPTIONS[0].value
   );
@@ -61,15 +59,26 @@ export default function ReadingForm({
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4"
+      className={`rounded-2xl bg-white p-4 sm:p-6 shadow-sm space-y-5 transition-all ${
+        isEditing
+          ? 'ring-2 ring-teal-500/40'
+          : 'ring-1 ring-slate-900/5'
+      }`}
     >
-      <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold text-slate-900">
-          {isEditing ? 'Edit Glucose Reading' : 'Add Glucose Reading'}
-        </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <h2 className="text-lg font-bold tracking-tight text-slate-900">
+            {isEditing ? 'Edit Glucose Reading' : 'Add Glucose Reading'}
+          </h2>
+          {isEditing && (
+            <span className="rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-700 ring-1 ring-teal-600/15">
+              Editing
+            </span>
+          )}
+        </div>
         {isEditing && onCancel && (
-          <Button variant="secondary" onClick={onCancel}>
-            Cancel
+          <Button variant="secondary" size="sm" onClick={onCancel}>
+            Cancel Edit
           </Button>
         )}
       </div>
@@ -87,10 +96,10 @@ export default function ReadingForm({
           error={errors.date}
         />
 
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           <label
             htmlFor="reading-slot"
-            className="block text-sm font-medium text-slate-700"
+            className="block text-xs font-semibold uppercase tracking-wider text-slate-600"
           >
             Time Slot
           </label>
@@ -98,10 +107,10 @@ export default function ReadingForm({
             id="reading-slot"
             value={timeSlot}
             onChange={(e) => setTimeSlot(e.target.value)}
-            className={`w-full rounded-lg border px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 ${
+            className={`w-full rounded-xl border bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 shadow-2xs transition-all focus:bg-white focus:outline-none focus:ring-3 ${
               errors.timeSlot
-                ? 'border-rose-500 focus:border-rose-500 focus:ring-rose-200'
-                : 'border-slate-300 focus:border-teal-600 focus:ring-teal-200'
+                ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15'
+                : 'border-slate-200 hover:border-slate-300 focus:border-teal-600 focus:ring-teal-600/15'
             }`}
           >
             {TIME_SLOT_OPTIONS.map((option) => (
@@ -111,7 +120,9 @@ export default function ReadingForm({
             ))}
           </select>
           {errors.timeSlot && (
-            <p className="text-xs text-rose-600">{errors.timeSlot}</p>
+            <p className="text-xs font-medium text-rose-600">
+              {errors.timeSlot}
+            </p>
           )}
         </div>
 
@@ -122,15 +133,22 @@ export default function ReadingForm({
           min="40"
           max="600"
           step="1"
-          placeholder="e.g. 110"
+          placeholder="40 – 600"
           value={value}
           onChange={(e) => setValue(e.target.value)}
           error={errors.value}
         />
       </div>
 
-      <div className="flex justify-end gap-2">
-        <Button type="submit" disabled={submitting}>
+      <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-slate-100 pt-4">
+        <p className="text-xs text-slate-500">
+          One reading per slot per day · Allowed range: 40–600 mg/dL.
+        </p>
+        <Button
+          type="submit"
+          disabled={submitting}
+          className="w-full sm:w-auto"
+        >
           {submitting
             ? isEditing
               ? 'Updating...'

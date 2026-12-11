@@ -8,8 +8,8 @@ export default function ReadingList({
 }) {
   if (readings.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
-        <p className="text-sm font-medium text-slate-700">
+      <div className="rounded-2xl border border-dashed border-slate-300 bg-white/80 p-8 sm:p-12 text-center">
+        <p className="text-sm font-semibold text-slate-700">
           No glucose readings found.
         </p>
         <p className="mt-1 text-xs text-slate-500">
@@ -20,36 +20,52 @@ export default function ReadingList({
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-      <table className="min-w-full divide-y divide-slate-200">
-        <thead className="bg-slate-50">
-          <tr>
-            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
-              Date
-            </th>
-            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
-              Time Slot
-            </th>
-            <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">
-              Value
-            </th>
-            <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-600">
-              Actions
-            </th>
-          </tr>
-        </thead>
-        <tbody className="bg-white">
-          {readings.map((reading) => (
-            <ReadingItem
-              key={reading.id}
-              reading={reading}
-              onEdit={onEdit}
-              onDelete={onDelete}
-              deleting={deletingId === reading.id}
-            />
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      <div className="space-y-3 md:hidden">
+        {readings.map((reading) => (
+          <ReadingItem
+            key={reading.id}
+            reading={reading}
+            onEdit={onEdit}
+            onDelete={onDelete}
+            deleting={deletingId === reading.id}
+            view="card"
+          />
+        ))}
+      </div>
+
+      <div className="hidden md:block overflow-x-auto rounded-2xl bg-white shadow-sm ring-1 ring-slate-900/5">
+        <table className="min-w-full divide-y divide-slate-200/80">
+          <thead className="bg-slate-50/80">
+            <tr>
+              <th className="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Date
+              </th>
+              <th className="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Time Slot
+              </th>
+              <th className="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Value
+              </th>
+              <th className="px-5 py-3.5 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Actions
+              </th>
+            </tr>
+          </thead>
+          <tbody className="bg-white">
+            {readings.map((reading) => (
+              <ReadingItem
+                key={reading.id}
+                reading={reading}
+                onEdit={onEdit}
+                onDelete={onDelete}
+                deleting={deletingId === reading.id}
+                view="table"
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }

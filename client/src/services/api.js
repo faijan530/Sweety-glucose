@@ -2,8 +2,11 @@ import axios from 'axios';
 
 export const TOKEN_KEY = 'sweety_token';
 
+const rawApiUrl = import.meta.env.VITE_API_URL?.trim();
+const baseURL = rawApiUrl ? rawApiUrl.replace(/\/+$/, '') : '/api';
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api',
+  baseURL,
   headers: {
     'Content-Type': 'application/json',
   },

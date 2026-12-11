@@ -61,17 +61,25 @@ export default function Reports() {
     : '';
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-5 sm:space-y-6">
+      <div className="flex flex-col gap-4 rounded-2xl bg-white p-4 sm:p-6 shadow-sm ring-1 ring-slate-900/5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Glucose Reports</h1>
-          <p className="text-sm text-slate-600">
+          <span className="inline-flex items-center rounded-full bg-teal-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-teal-700 ring-1 ring-teal-600/15">
+            Analytics
+          </span>
+          <h1 className="mt-2 text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+            Glucose Reports
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
             Daily, month-to-date, and previous-month summaries.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <label htmlFor="report-date" className="text-sm text-slate-600">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <label
+            htmlFor="report-date"
+            className="text-xs font-semibold uppercase tracking-wider text-slate-500"
+          >
             Reference date:
           </label>
           <input
@@ -80,7 +88,7 @@ export default function Reports() {
             max={today}
             value={selectedDate}
             onChange={(e) => setSelectedDate(e.target.value || today)}
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-200"
+            className="flex-1 sm:flex-initial rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-medium text-slate-900 transition-colors focus:border-teal-600 focus:bg-white focus:outline-none focus:ring-3 focus:ring-teal-600/15"
           />
         </div>
       </div>
