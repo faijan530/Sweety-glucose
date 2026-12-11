@@ -8,20 +8,36 @@ function notFoundHandler(req, res) {
 }
 
 function errorHandler(err, req, res, _next) {
-  const statusCode = err.statusCode || 500;
-  const message =
-    statusCode === 500 && env.nodeEnv === 'production'
-      ? 'Internal server error'
-      : err.message || 'Internal server error';
+  let statusCode = err.statusCode || 500;
+  let message = err.message || 'Internal server error';
+  const errors = err.errors || undefined;
 
-  if (env.nodeEnv !== 'test') {
+  if (err.code === 'P2002') {
+    statusCode = 409;
+    message = 'Resource already exists';
+  } else if (err.name === 'JsonWebTokenError' || err.name === 'TokenExpiredError') {
+    statusCode = 401;
+    message = 'Invalid or expired token';
+  }
+
+  if (statusCode === 500 && env.nodeEnv === 'production') {
+    message = 'Internal server error';
+  }
+
+  if (env.nodeEnv !== 'test' && statusCode === 500) {
     console.error(err);
   }
 
-  res.status(statusCode).json({
+  const body = {
     success: false,
     message,
-  });
+  };
+
+  if (errors) {
+    body.errors = errors;
+  }
+
+  res.status(statusCode).json(body);
 }
 
 module.exports = {
