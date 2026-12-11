@@ -39,10 +39,33 @@ function isFutureDate(dateStr) {
   return dateStr > getTodayDateString();
 }
 
+function getMonthStartDate(dateStr) {
+  const [year, month] = dateStr.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, 1));
+}
+
+function getPreviousMonthRange(dateStr) {
+  const [year, month] = dateStr.split('-').map(Number);
+  const prevYear = month === 1 ? year - 1 : year;
+  const prevMonth = month === 1 ? 12 : month - 1;
+
+  const startDate = new Date(Date.UTC(prevYear, prevMonth - 1, 1));
+  const endDate = new Date(Date.UTC(prevYear, prevMonth, 0));
+
+  return {
+    year: prevYear,
+    month: prevMonth,
+    startDate,
+    endDate,
+  };
+}
+
 module.exports = {
   isValidDateString,
   parseUtcDate,
   formatDateOnly,
   getTodayDateString,
   isFutureDate,
+  getMonthStartDate,
+  getPreviousMonthRange,
 };
