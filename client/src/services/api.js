@@ -9,6 +9,12 @@ const api = axios.create({
   },
 });
 
+let unauthorizedHandler = null;
+
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = handler;
+}
+
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem(TOKEN_KEY);
   if (token) {
@@ -16,6 +22,25 @@ api.interceptors.request.use((config) => {
   }
   return config;
 });
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const requestUrl = error?.config?.url || '';
+    const isAuthAttempt =
+      requestUrl.includes('/auth/login') ||
+      requestUrl.includes('/auth/register');
+
+    if (error?.response?.status === 401 && !isAuthAttempt) {
+      localStorage.removeItem(TOKEN_KEY);
+      if (unauthorizedHandler) {
+        unauthorizedHandler();
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);
 
 export function getApiErrorMessage(error, fallback = 'Something went wrong') {
   return error?.response?.data?.message || error?.message || fallback;

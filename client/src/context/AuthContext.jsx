@@ -1,5 +1,5 @@
-import { createContext, useEffect, useState } from 'react';
-import { TOKEN_KEY } from '../services/api';
+import { createContext, useCallback, useEffect, useState } from 'react';
+import { setUnauthorizedHandler, TOKEN_KEY } from '../services/api';
 import {
   fetchCurrentUser,
   loginUser,
@@ -11,6 +11,16 @@ export const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  const logout = useCallback(() => {
+    localStorage.removeItem(TOKEN_KEY);
+    setUser(null);
+  }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler(logout);
+    return () => setUnauthorizedHandler(null);
+  }, [logout]);
 
   useEffect(() => {
     let isMounted = true;
@@ -57,11 +67,6 @@ export function AuthProvider({ children }) {
     localStorage.setItem(TOKEN_KEY, data.token);
     setUser(data.user);
     return data.user;
-  }
-
-  function logout() {
-    localStorage.removeItem(TOKEN_KEY);
-    setUser(null);
   }
 
   return (
