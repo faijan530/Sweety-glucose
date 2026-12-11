@@ -1,0 +1,144 @@
+const prisma = require('../config/prisma');
+const AppError = require('../utils/AppError');
+const { parseUtcDate, formatDateOnly } = require('../utils/dateUtils');
+const { TIME_SLOTS } = require('../validators/readingValidator');
+
+function formatReading(reading) {
+  return {
+    id: reading.id,
+    userId: reading.userId,
+    date: formatDateOnly(reading.readingDate),
+    timeSlot: reading.timeSlot,
+    value: reading.value,
+    createdAt: reading.createdAt,
+    updatedAt: reading.updatedAt,
+  };
+}
+
+async function findOwnedReading(db, id, userId) {
+  const reading = await db.glucoseReading.findUnique({
+    where: { id },
+  });
+
+  if (!reading) {
+    throw new AppError('Reading not found', 404);
+  }
+
+  if (reading.userId !== userId) {
+    throw new AppError('You do not have permission to access this reading', 403);
+  }
+
+  return reading;
+}
+
+async function createReading(userId, { date, timeSlot, value }) {
+  try {
+    const reading = await prisma.glucoseReading.create({
+      data: {
+        userId,
+        readingDate: parseUtcDate(date),
+        timeSlot,
+        value,
+      },
+    });
+
+    return formatReading(reading);
+  } catch (err) {
+    if (err.code === 'P2002') {
+      throw new AppError(
+        'A reading for this date and time slot already exists',
+        409
+      );
+    }
+    throw err;
+  }
+}
+
+async function listReadings(userId, filters = {}) {
+  const where = { userId };
+
+  if (filters.date) {
+    where.readingDate = parseUtcDate(filters.date);
+  } else if (filters.from || filters.to) {
+    where.readingDate = {};
+    if (filters.from) {
+      where.readingDate.gte = parseUtcDate(filters.from);
+    }
+    if (filters.to) {
+      where.readingDate.lte = parseUtcDate(filters.to);
+    }
+  }
+
+  if (filters.timeSlot) {
+    where.timeSlot = filters.timeSlot;
+  }
+
+  const readings = await prisma.glucoseReading.findMany({
+    where,
+    orderBy: [{ readingDate: 'desc' }, { createdAt: 'asc' }],
+  });
+
+  readings.sort((a, b) => {
+    const dateDiff = b.readingDate.getTime() - a.readingDate.getTime();
+    if (dateDiff !== 0) {
+      return dateDiff;
+    }
+    return TIME_SLOTS.indexOf(a.timeSlot) - TIME_SLOTS.indexOf(b.timeSlot);
+  });
+
+  return readings.map(formatReading);
+}
+
+async function getReadingById(userId, id) {
+  const reading = await findOwnedReading(prisma, id, userId);
+  return formatReading(reading);
+}
+
+async function updateReading(userId, id, { date, timeSlot, value }) {
+  try {
+    const updated = await prisma.$transaction(async (tx) => {
+      await findOwnedReading(tx, id, userId);
+
+      const data = {};
+      if (date !== undefined) {
+        data.readingDate = parseUtcDate(date);
+      }
+      if (timeSlot !== undefined) {
+        data.timeSlot = timeSlot;
+      }
+      if (value !== undefined) {
+        data.value = value;
+      }
+
+      return tx.glucoseReading.update({
+        where: { id },
+        data,
+      });
+    });
+
+    return formatReading(updated);
+  } catch (err) {
+    if (err.code === 'P2002') {
+      throw new AppError(
+        'A reading for this date and time slot already exists',
+        409
+      );
+    }
+    throw err;
+  }
+}
+
+async function deleteReading(userId, id) {
+  await prisma.$transaction(async (tx) => {
+    await findOwnedReading(tx, id, userId);
+    await tx.glucoseReading.delete({ where: { id } });
+  });
+}
+
+module.exports = {
+  createReading,
+  listReadings,
+  getReadingById,
+  updateReading,
+  deleteReading,
+};
