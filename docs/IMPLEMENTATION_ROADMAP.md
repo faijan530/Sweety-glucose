@@ -12,7 +12,7 @@ This roadmap sequences the **7 planned enhancements** incrementally so each phas
 | **Phase 2** | Frontend Tests (Vitest + RTL) | Completed | `vitest`, `@testing-library/react`, `@testing-library/jest-dom`, `@testing-library/user-event`, `jsdom` | No | Low |
 | **Phase 3** | Recharts Visualizations | Completed | `recharts` | No | Low–Medium |
 | **Phase 4** | Docker Compose | Completed | None (Docker engine on host) | No | Low |
-| **Phase 5** | Redis Report Caching | Pending | `redis` (or `ioredis`) | No | Medium |
+| **Phase 5** | Redis Report Caching | Completed | `ioredis` | No | Medium |
 | **Phase 6** | BullMQ Background Jobs | Pending | `bullmq` (+ `ioredis`) | No | Medium |
 | **Phase 7** | Doctor Role & Patient Authorization | Pending | None | Yes (`UserRole` enum + `DoctorPatient` link) | High |
 
@@ -105,25 +105,23 @@ Provide a reproducible `docker-compose.yml` to run PostgreSQL (`5433:5432`), Red
 
 ---
 
-## Phase 5 — Redis Report Caching
+## Phase 5 — Redis Report Caching *(Completed)*
 
 ### Goal
-Cache daily, month-to-date, and previous-month report results in Redis per `(userId, reportType, date)` and invalidate a user's cached reports whenever any reading for that user is created, updated, or deleted.
+Cache `GET /api/reports/daily`, `GET /api/reports/month-to-date`, and `GET /api/reports/monthly` per authenticated `userId` and selected `date` in Redis with configurable TTLs (`60s`, `120s`, `300s`), user-scoped invalidation on reading mutations, and automatic PostgreSQL fallback when Redis is unavailable.
 
-### Affected Files
+### Implemented Files
 - **Backend:**
-  - `server/package.json` — add `ioredis` (or `redis`)
-  - `server/src/config/env.js`, `.env.example` — add optional `REDIS_URL` (graceful fallback to uncached DB queries if Redis is disabled/unavailable in tests or local dev)
-  - `server/src/config/redis.js` — Redis client singleton with safe connection/error handling
-  - `server/src/services/reportService.js` — read-through cache with TTL (e.g., 300s) keyed by `reports:${userId}:...`
-  - `server/src/services/readingService.js` — invalidate `reports:${userId}:*` (using `SCAN` / version-key bump rather than `KEYS`!) after `createReading`, `updateReading`, `deleteReading`
-  - `server/tests/reports.test.js` — verify cache hit/miss & invalidation on reading mutation (using mock or test Redis)
-  - `docker-compose.yml` — add `redis` service (if Phase 4 completed)
-- **Frontend:** None (transparent to API consumers).
-- **Dependencies (`server`):** `ioredis` (also usable by BullMQ in Phase 6).
-- **Risks & Compatibility:**
-  - **Key invalidation pattern:** Avoid `redis.keys('reports:*')` in production (blocking O(N)). Use a per-user cache version key (`report_version:${userId}`) or `SCAN`; incrementing a user's version integer on any reading write makes invalidation O(1) and race-free!
-  - **Graceful degradation:** If Redis goes down or `REDIS_URL` is unset, log warning and fall back to PostgreSQL so core features never fail.
+  - `server/package.json` — added `ioredis`
+  - `server/src/config/env.js` & `.env.example` — added `REDIS_URL`, `CACHE_TTL_DAILY`, `CACHE_TTL_MTD`, `CACHE_TTL_MONTHLY`
+  - `server/src/config/redis.js` — lazy `ioredis` singleton with offline-queue disabled and safe error logging
+  - `server/src/services/cacheService.js` — `sweety:report:<type>:userId:<id>:date:<date>` keys, per-user tracking Set invalidation, and fail-open fallback
+  - `server/src/services/reportService.js` — `withReportCache` wrapper on daily, month-to-date, and previous-month reports
+  - `server/src/services/readingService.js` — calls `invalidateUserReportCache(userId)` after create, update, and delete
+  - `server/src/server.js` — graceful Redis & Prisma disconnect on `SIGINT`/`SIGTERM`
+  - `server/tests/cache.test.js` — tests cache hit/miss, TTL expiration (`60s`/`120s`/`300s`), invalidation after create/update/delete, multi-user isolation, and Redis outage fallback
+- **Docs:**
+  - `docs/REDIS_CACHING.md` — documents key format, TTLs, invalidation strategy, and fallback behavior
 
 ---
 

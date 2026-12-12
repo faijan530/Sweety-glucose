@@ -2,6 +2,7 @@ const prisma = require('../config/prisma');
 const AppError = require('../utils/AppError');
 const { parseUtcDate, formatDateOnly } = require('../utils/dateUtils');
 const { DEFAULT_PAGE, DEFAULT_LIMIT } = require('../validators/readingValidator');
+const { invalidateUserReportCache } = require('./cacheService');
 
 function formatReading(reading) {
   return {
@@ -42,6 +43,7 @@ async function createReading(userId, { date, timeSlot, value }) {
       },
     });
 
+    await invalidateUserReportCache(userId);
     return formatReading(reading);
   } catch (err) {
     if (err.code === 'P2002') {
@@ -129,6 +131,7 @@ async function updateReading(userId, id, { date, timeSlot, value }) {
       });
     });
 
+    await invalidateUserReportCache(userId);
     return formatReading(updated);
   } catch (err) {
     if (err.code === 'P2002') {
@@ -146,6 +149,7 @@ async function deleteReading(userId, id) {
     await findOwnedReading(tx, id, userId);
     await tx.glucoseReading.delete({ where: { id } });
   });
+  await invalidateUserReportCache(userId);
 }
 
 module.exports = {
