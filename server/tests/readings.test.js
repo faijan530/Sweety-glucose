@@ -191,3 +191,211 @@ describe('Reading Management API', () => {
     expect(afterDelete.status).toBe(404);
   });
 });
+
+describe('Reading Pagination API', () => {
+  let tokenOwner;
+  let tokenOther;
+
+  beforeAll(async () => {
+    const ts = Date.now();
+    const owner = await registerTestUser(`${TEST_PREFIX}page_owner_${ts}@example.com`, {
+      name: 'Paged Owner',
+    });
+    const other = await registerTestUser(`${TEST_PREFIX}page_other_${ts}@example.com`, {
+      name: 'Paged Other',
+    });
+    tokenOwner = owner.token;
+    tokenOther = other.token;
+
+    // Seed 5 readings for owner across 2 dates (insert AFTER_DINNER before MORNING_FASTING to verify enum sort)
+    const ownerSeed = [
+      { date: '2026-11-20', timeSlot: 'AFTER_DINNER', value: 150 },
+      { date: '2026-11-20', timeSlot: 'MORNING_FASTING', value: 90 },
+      { date: '2026-11-21', timeSlot: 'AFTER_DINNER', value: 155 },
+      { date: '2026-11-21', timeSlot: 'AFTER_LUNCH', value: 140 },
+      { date: '2026-11-21', timeSlot: 'MORNING_FASTING', value: 95 },
+    ];
+
+    for (const item of ownerSeed) {
+      await request(app)
+        .post('/api/readings')
+        .set('Authorization', `Bearer ${tokenOwner}`)
+        .send(item);
+    }
+
+    // Seed reading for another user to verify ownership isolation in pagination totals
+    await request(app)
+      .post('/api/readings')
+      .set('Authorization', `Bearer ${tokenOther}`)
+      .send({ date: '2026-11-21', timeSlot: 'MORNING_FASTING', value: 210 });
+  });
+
+  afterAll(async () => {
+    await cleanupByEmailPrefix(TEST_PREFIX);
+    await disconnectDb();
+  });
+
+  test('returns default pagination metadata and sorted readings', async () => {
+    const res = await request(app)
+      .get('/api/readings')
+      .set('Authorization', `Bearer ${tokenOwner}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.pagination).toEqual({
+      currentPage: 1,
+      limit: 20,
+      totalItems: 5,
+      totalPages: 1,
+      hasNextPage: false,
+      hasPreviousPage: false,
+    });
+    expect(
+      res.body.data.readings.map((r) => `${r.date}:${r.timeSlot}`)
+    ).toEqual([
+      '2026-11-21:MORNING_FASTING',
+      '2026-11-21:AFTER_LUNCH',
+      '2026-11-21:AFTER_DINNER',
+      '2026-11-20:MORNING_FASTING',
+      '2026-11-20:AFTER_DINNER',
+    ]);
+  });
+
+  test('supports custom page and limit across multiple pages', async () => {
+    const page1 = await request(app)
+      .get('/api/readings?page=1&limit=2')
+      .set('Authorization', `Bearer ${tokenOwner}`);
+
+    expect(page1.status).toBe(200);
+    expect(page1.body.data.pagination).toEqual({
+      currentPage: 1,
+      limit: 2,
+      totalItems: 5,
+      totalPages: 3,
+      hasNextPage: true,
+      hasPreviousPage: false,
+    });
+    expect(page1.body.data.readings.map((r) => r.timeSlot)).toEqual([
+      'MORNING_FASTING',
+      'AFTER_LUNCH',
+    ]);
+
+    const page2 = await request(app)
+      .get('/api/readings?page=2&limit=2')
+      .set('Authorization', `Bearer ${tokenOwner}`);
+
+    expect(page2.status).toBe(200);
+    expect(page2.body.data.pagination).toEqual({
+      currentPage: 2,
+      limit: 2,
+      totalItems: 5,
+      totalPages: 3,
+      hasNextPage: true,
+      hasPreviousPage: true,
+    });
+    expect(
+      page2.body.data.readings.map((r) => `${r.date}:${r.timeSlot}`)
+    ).toEqual(['2026-11-21:AFTER_DINNER', '2026-11-20:MORNING_FASTING']);
+
+    const page3 = await request(app)
+      .get('/api/readings?page=3&limit=2')
+      .set('Authorization', `Bearer ${tokenOwner}`);
+
+    expect(page3.status).toBe(200);
+    expect(page3.body.data.pagination).toEqual({
+      currentPage: 3,
+      limit: 2,
+      totalItems: 5,
+      totalPages: 3,
+      hasNextPage: false,
+      hasPreviousPage: true,
+    });
+    expect(page3.body.data.readings).toHaveLength(1);
+    expect(page3.body.data.readings[0]).toMatchObject({
+      date: '2026-11-20',
+      timeSlot: 'AFTER_DINNER',
+    });
+  });
+
+  test('allows maximum limit of 100 and rejects limits above 100', async () => {
+    const validMax = await request(app)
+      .get('/api/readings?limit=100')
+      .set('Authorization', `Bearer ${tokenOwner}`);
+    expect(validMax.status).toBe(200);
+    expect(validMax.body.data.pagination.limit).toBe(100);
+
+    const overMax = await request(app)
+      .get('/api/readings?limit=101')
+      .set('Authorization', `Bearer ${tokenOwner}`);
+    expect(overMax.status).toBe(400);
+  });
+
+  test('rejects invalid page and limit values', async () => {
+    const invalidQueries = [
+      'page=0',
+      'page=-1',
+      'page=abc',
+      'page=1.5',
+      'limit=0',
+      'limit=-5',
+      'limit=xyz',
+      'limit=2.5',
+    ];
+
+    for (const query of invalidQueries) {
+      const res = await request(app)
+        .get(`/api/readings?${query}`)
+        .set('Authorization', `Bearer ${tokenOwner}`);
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+    }
+  });
+
+  test('combines date filter with pagination and enforces user ownership', async () => {
+    const res = await request(app)
+      .get('/api/readings?date=2026-11-21&page=2&limit=2')
+      .set('Authorization', `Bearer ${tokenOwner}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.pagination).toEqual({
+      currentPage: 2,
+      limit: 2,
+      totalItems: 3,
+      totalPages: 2,
+      hasNextPage: false,
+      hasPreviousPage: true,
+    });
+    expect(res.body.data.readings).toHaveLength(1);
+    expect(res.body.data.readings[0]).toMatchObject({
+      date: '2026-11-21',
+      timeSlot: 'AFTER_DINNER',
+      value: 155,
+    });
+
+    const otherUserRes = await request(app)
+      .get('/api/readings?date=2026-11-21&page=1&limit=10')
+      .set('Authorization', `Bearer ${tokenOther}`);
+    expect(otherUserRes.status).toBe(200);
+    expect(otherUserRes.body.data.pagination.totalItems).toBe(1);
+    expect(otherUserRes.body.data.readings).toHaveLength(1);
+    expect(otherUserRes.body.data.readings[0].value).toBe(210);
+  });
+
+  test('returns empty paginated result gracefully when no readings match', async () => {
+    const res = await request(app)
+      .get('/api/readings?date=2026-01-01&page=1&limit=20')
+      .set('Authorization', `Bearer ${tokenOwner}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({
+      readings: [],
+      pagination: {
+        currentPage: 1,
+        limit: 20,
+        totalItems: 0,
+        totalPages: 0,
+        hasNextPage: false,
+        hasPreviousPage: false,
+      },
+    });
+  });
+});

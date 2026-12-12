@@ -1,26 +1,40 @@
+import Pagination from '../common/Pagination';
 import ReadingItem from './ReadingItem';
 
 export default function ReadingList({
   readings,
+  pagination = null,
+  onPageChange,
+  loading = false,
   onEdit,
   onDelete,
   deletingId = null,
 }) {
   if (readings.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-slate-300 bg-white/80 p-8 sm:p-12 text-center">
-        <p className="text-sm font-semibold text-slate-700">
-          No glucose readings found.
-        </p>
-        <p className="mt-1 text-xs text-slate-500">
-          Add a reading using the form above or choose a different date filter.
-        </p>
+      <div className="space-y-4">
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white/80 p-8 sm:p-12 text-center">
+          <p className="text-sm font-semibold text-slate-700">
+            No glucose readings found.
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            Add a reading using the form above or choose a different date filter.
+          </p>
+        </div>
+
+        {onPageChange && (
+          <Pagination
+            pagination={pagination}
+            onPageChange={onPageChange}
+            disabled={loading}
+          />
+        )}
       </div>
     );
   }
 
   return (
-    <>
+    <div className="space-y-4">
       <div className="space-y-3 md:hidden">
         {readings.map((reading) => (
           <ReadingItem
@@ -66,6 +80,14 @@ export default function ReadingList({
           </tbody>
         </table>
       </div>
-    </>
+
+      {onPageChange && (
+        <Pagination
+          pagination={pagination}
+          onPageChange={onPageChange}
+          disabled={loading}
+        />
+      )}
+    </div>
   );
 }

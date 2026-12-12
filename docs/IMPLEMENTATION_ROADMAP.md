@@ -1,0 +1,173 @@
+# Sweety – Enhancement Implementation Roadmap
+
+This roadmap sequences the **7 planned enhancements** incrementally so each phase keeps the existing MVC + Service architecture intact, maintains backward compatibility where needed, and passes verification before the next phase begins.
+
+---
+
+## Phase Ordering Overview
+
+| Phase | Enhancement | Status | New Dependencies | DB Migration? | Risk Level |
+|---|---|---|---|---|---|
+| **Phase 1** | Pagination (`GET /api/readings`) | Completed | None | No | Low |
+| **Phase 2** | Frontend Tests (Vitest + RTL) | Pending | `vitest`, `@testing-library/react`, `@testing-library/jest-dom`, `@testing-library/user-event`, `jsdom` | No | Low |
+| **Phase 3** | Recharts Visualizations | Pending | `recharts` | No | Low–Medium |
+| **Phase 4** | Docker Compose | Pending | None (Docker engine on host) | No | Low |
+| **Phase 5** | Redis Report Caching | Pending | `redis` (or `ioredis`) | No | Medium |
+| **Phase 6** | BullMQ Background Jobs | Pending | `bullmq` (+ `ioredis`) | No | Medium |
+| **Phase 7** | Doctor Role & Patient Authorization | Pending | None | Yes (`UserRole` enum + `DoctorPatient` link) | High |
+
+---
+
+## Phase 1 — Pagination on `GET /api/readings` *(Completed)*
+
+### Goal
+Add validated pagination (`?page=1&limit=20`) to `GET /api/readings` and render clean page navigation in the UI without breaking existing filter support (`date`, `from`, `to`, `timeSlot`).
+
+### Implemented Files
+- **Backend:**
+  - `server/src/validators/readingValidator.js` — added `page` (positive int, default `1`) and `limit` (positive int `1..100`, default `20`) to `listReadingsQuerySchema`
+  - `server/src/services/readingService.js` — runs `Promise.all([findMany({ skip, take, orderBy: [{ readingDate: 'desc' }, { timeSlot: 'asc' }] }), count({ where })])`; returns `{ readings, pagination: { currentPage, limit, totalItems, totalPages, hasNextPage, hasPreviousPage } }`
+  - `server/src/controllers/readingController.js` — returns `{ success: true, data: { readings, pagination } }`
+  - `server/tests/readings.test.js` — added 6 integration tests covering default pagination, custom page/limit, max limit 100 (`101` rejected), invalid page/limit, date filter + pagination + user ownership, and empty results
+- **Frontend:**
+  - `client/src/services/reading.service.js` — returns `{ readings, pagination }`
+  - `client/src/components/common/Pagination.jsx` — Previous/Next controls, current page & total pages indicator, total count
+  - `client/src/components/readings/ReadingList.jsx` — renders `Pagination` below mobile cards & desktop table
+  - `client/src/pages/Readings.jsx` — tracks `page` state (resets to `1` on date filter change or new entry, steps back cleanly if last item on `page > 1` is deleted)
+- **Dependencies:** None.
+- **Risks & Compatibility:**
+  - Sorting by `timeSlot` in JS after DB `take/skip` would scramble cross-day boundaries if `orderBy` only sorts `readingDate`. Fix: sort deterministically in PostgreSQL (`orderBy: [{ readingDate: 'desc' }, { timeSlot: 'asc' }]` or `createdAt`) because PostgreSQL `TimeSlot` enum order matches `MORNING_FASTING`, `AFTER_BREAKFAST`, `AFTER_LUNCH`, `AFTER_DINNER`!
+  - Existing Jest tests checking `res.body.data.readings` stay compatible as long as `data.readings` remains an array alongside `data.pagination`.
+
+---
+
+## Phase 2 — Frontend Tests (Vitest + React Testing Library)
+
+### Goal
+Establish fast component and form-validation tests for `ReadingForm` (and auth/list components) using Vitest and React Testing Library.
+
+### Affected Files
+- **Frontend:**
+  - `client/package.json` — add `"test": "vitest run"` and `"test:watch": "vitest"`
+  - `client/vite.config.js` — add `test` block (`environment: 'jsdom'`, `setupFiles: './src/tests/setup.js'`, `globals: true`)
+  - `client/src/tests/setup.js` — import `@testing-library/jest-dom`
+  - `client/src/tests/ReadingForm.test.jsx` — test required field errors, range (`40–600`) validation, future-date rejection, valid create submit payload, and edit mode prefill/submit
+  - `client/src/tests/Login.test.jsx` *(optional follow-up)* — test validation and API error rendering
+- **Dependencies (`client` devDependencies):** `vitest`, `@testing-library/react`, `@testing-library/jest-dom`, `@testing-library/user-event`, `jsdom`.
+- **Risks & Compatibility:**
+  - Project uses **React 19 (`^19.0.0`)** — install `@testing-library/react@^16.2.0` (which supports React 19) and a `vitest` version compatible with Vite `^6.2.2` (`vitest@^3.0.0`).
+
+---
+
+## Phase 3 — Recharts Dashboard & Report Visualizations
+
+### Goal
+Add a responsive monthly glucose trend line chart (e.g., daily average / high / low over the selected month) to the Dashboard and/or Reports page without cluttering mobile screens.
+
+### Affected Files
+- **Backend (minimal data endpoint or reuse):**
+  - `server/src/services/reportService.js` — either add daily series breakdown (`dailyBreakdown` or `GET /api/reports/trend?date=`) or compute from existing `GET /api/readings?from=&to=` if bounded to 1 month (max 124 rows/month!)
+  - `server/src/controllers/reportController.js` & `server/src/routes/reportRoutes.js` — if adding `GET /api/reports/trend?date=`
+  - `server/tests/reports.test.js` — verify trend series aggregation & user isolation
+- **Frontend:**
+  - `client/package.json` — add `recharts`
+  - `client/src/services/report.service.js` (or `reading.service.js`) — fetch monthly trend series
+  - `client/src/components/reports/GlucoseTrendChart.jsx` — responsive Recharts `ResponsiveContainer` + `LineChart` with empty state
+  - `client/src/pages/Reports.jsx` (and optionally `client/src/pages/Dashboard.jsx`) — render chart section
+- **Dependencies (`client`):** `recharts`.
+- **Risks & Compatibility:**
+  - **React 19 peer dependency warning:** Recharts `v2.x` historically declared `react: ^16 || ^17 || ^18` in peerDependencies (can fail `npm install` on strict peer resolution unless using `recharts@^2.15.0` or `recharts@^3.0.0` or `react-is` override). Verify clean `npm install` and `vite build` before adopting.
+  - Ensure `ResponsiveContainer` sits inside an explicit-height container (`h-64` / `h-72`) so it renders properly on mobile and desktop.
+
+---
+
+## Phase 4 — Docker Compose (Local Full-Stack Containerization)
+
+### Goal
+Provide a reproducible `docker-compose.yml` to run PostgreSQL, backend (`server`), and frontend (`client`) locally with one command while keeping existing local workflows working.
+
+### Affected Files
+- **Root / Service Dockerfiles:**
+  - `docker-compose.yml` — services: `postgres` (with named volume & healthcheck), `server` (runs `prisma migrate deploy && node src/server.js`, depends on healthy `postgres`), `client` (Vite dev or Nginx production static build)
+  - `server/Dockerfile` — Node 20 Alpine image (`npm ci`, `npx prisma generate`)
+  - `client/Dockerfile` — Node 20 build + Nginx (with `try_files $uri /index.html;` for SPA routing) or dev server
+  - `.dockerignore` (root, `server/.dockerignore`, `client/.dockerignore`) — exclude `node_modules/`, `.env`, `dist/`
+  - `README.md` — add Docker Compose run instructions
+- **Dependencies:** None in `package.json`.
+- **Risks & Compatibility:**
+  - `bcrypt` is a native addon — building inside `node:20-alpine` may require `python3 make g++` if no musl prebuilt binary exists, whereas `node:20-slim` (Debian glibc) supports prebuilt `bcrypt` binaries reliably without build tools. Prefer `node:20-slim`.
+  - Keep `server/.env` and Docker service hostnames (`postgres` vs `localhost`) cleanly separated via Compose environment overrides.
+
+---
+
+## Phase 5 — Redis Report Caching
+
+### Goal
+Cache daily, month-to-date, and previous-month report results in Redis per `(userId, reportType, date)` and invalidate a user's cached reports whenever any reading for that user is created, updated, or deleted.
+
+### Affected Files
+- **Backend:**
+  - `server/package.json` — add `ioredis` (or `redis`)
+  - `server/src/config/env.js`, `.env.example` — add optional `REDIS_URL` (graceful fallback to uncached DB queries if Redis is disabled/unavailable in tests or local dev)
+  - `server/src/config/redis.js` — Redis client singleton with safe connection/error handling
+  - `server/src/services/reportService.js` — read-through cache with TTL (e.g., 300s) keyed by `reports:${userId}:...`
+  - `server/src/services/readingService.js` — invalidate `reports:${userId}:*` (using `SCAN` / version-key bump rather than `KEYS`!) after `createReading`, `updateReading`, `deleteReading`
+  - `server/tests/reports.test.js` — verify cache hit/miss & invalidation on reading mutation (using mock or test Redis)
+  - `docker-compose.yml` — add `redis` service (if Phase 4 completed)
+- **Frontend:** None (transparent to API consumers).
+- **Dependencies (`server`):** `ioredis` (also usable by BullMQ in Phase 6).
+- **Risks & Compatibility:**
+  - **Key invalidation pattern:** Avoid `redis.keys('reports:*')` in production (blocking O(N)). Use a per-user cache version key (`report_version:${userId}`) or `SCAN`; incrementing a user's version integer on any reading write makes invalidation O(1) and race-free!
+  - **Graceful degradation:** If Redis goes down or `REDIS_URL` is unset, log warning and fall back to PostgreSQL so core features never fail.
+
+---
+
+## Phase 6 — BullMQ Background Jobs (Daily Reminder Log)
+
+### Goal
+Run a scheduled BullMQ job that checks users with fewer than 4 readings for the current day and logs a structured reminder notification (plus optional queue inspection/test coverage).
+
+### Affected Files
+- **Backend:**
+  - `server/package.json` — add `bullmq` (shares `ioredis` from Phase 5)
+  - `server/src/config/env.js`, `.env.example` — add `ENABLE_JOBS` / `REMINDER_CRON` config
+  - `server/src/jobs/reminderQueue.js` — BullMQ `Queue` and repeatable scheduler setup
+  - `server/src/jobs/reminderWorker.js` — worker querying users with `< 4` readings for today (`getTodayDateString()`) and logging reminders cleanly
+  - `server/src/server.js` — initialize queue/worker on server startup (NOT in `app.js`, so Supertest suites don't spawn background Redis workers!) and handle graceful shutdown (`SIGINT`/`SIGTERM`)
+  - `server/tests/` — unit tests for the reminder job handler logic (mocking queue or testing DB query helper directly)
+- **Frontend:** None (unless an optional notification view is requested later).
+- **Dependencies (`server`):** `bullmq` (requires `ioredis` + Redis `>= 5.0`).
+- **Risks & Compatibility:**
+  - **Supertest isolation:** Never start BullMQ workers inside `app.js`; only attach them in `server.js` (or a dedicated worker entrypoint) so Jest tests stay fast and deterministic.
+  - **Prisma `@db.Date` query:** Group `GlucoseReading` by `userId` where `readingDate = parseUtcDate(getTodayDateString())` and compare against users (`count < 4`, including users with `0` readings).
+
+---
+
+## Phase 7 — Doctor Role & Patient Authorization
+
+### Goal
+Introduce role-based access control (`PATIENT` default, `DOCTOR`) and explicit doctor-patient assignment so doctors can view assigned patients' readings and reports while remaining blocked from unassigned patients and unauthorized mutations.
+
+### Affected Files
+- **Database (`server/prisma/`):**
+  - `server/prisma/schema.prisma` — add `enum UserRole { PATIENT DOCTOR }`, `role UserRole @default(PATIENT)` on `User`, and `DoctorPatient` join table (`doctorId`, `patientId`, `@@unique([doctorId, patientId])`)
+  - New Prisma migration (`npx prisma migrate dev --name add_doctor_role`)
+  - `server/prisma/seed.js` — optionally seed a demo doctor assigned to `demo@sweety.app`
+- **Backend:**
+  - `server/src/middleware/authMiddleware.js` — include `role` on `req.user`, add `requireRole(...roles)` middleware
+  - `server/src/services/authService.js` & `server/src/validators/authValidator.js` — return `role` in user responses (keep public registration strictly `PATIENT` by default so users cannot self-assign `DOCTOR`!)
+  - `server/src/services/doctorService.js`, `server/src/controllers/doctorController.js`, `server/src/routes/doctorRoutes.js` — endpoints for listing assigned patients (`GET /api/doctor/patients`) and viewing an assigned patient's readings/reports (`GET /api/doctor/patients/:patientId/readings`, `GET /api/doctor/patients/:patientId/reports/*`), verifying active `DoctorPatient` assignment (`403` if unassigned)
+  - `server/src/app.js` — mount `/api/doctor`
+  - `server/tests/doctor.test.js` — test RBAC (`PATIENT` blocked from `/api/doctor/*` → `403`), assigned patient access (`200`), unassigned patient access (`403`), and preventing doctors from mutating patient readings
+- **Frontend:**
+  - `client/src/context/AuthContext.jsx` — store `user.role`
+  - `client/src/routes/ProtectedRoute.jsx` — support optional `allowedRoles` prop
+  - `client/src/components/layout/Navbar.jsx` — show role-appropriate navigation links (`Doctor Portal` when `user.role === 'DOCTOR'`)
+  - `client/src/services/doctor.service.js` — API client for doctor endpoints
+  - `client/src/pages/DoctorDashboard.jsx` (and/or read-only patient report view) — patient selector + read-only daily/MTD/monthly reports
+  - `client/src/App.jsx` — route `/doctor` protected by `allowedRoles={['DOCTOR']}`
+- **Dependencies:** None.
+- **Risks & Compatibility:**
+  - **Privilege escalation risk:** Never allow `role: 'DOCTOR'` to be chosen freely on `POST /api/auth/register` without an explicit admin/invite mechanism; default all public registrations to `PATIENT` and provision doctor accounts via seed/admin flow.
+  - **Cache key isolation (Phase 5 interaction):** Caching reports keyed by target `patientId` ensures doctor views reuse or respect the patient's `report_version:${patientId}`.
+  - **Backward compatibility:** Existing `User` rows safely receive `role = 'PATIENT'` via `@default(PATIENT)` in the migration without breaking existing patients or tests.

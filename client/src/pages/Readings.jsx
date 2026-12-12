@@ -14,11 +14,15 @@ import {
 } from '../services/reading.service';
 import { getTodayDateString } from '../utils/date';
 
+const PAGE_SIZE = 20;
+
 export default function Readings() {
   const today = getTodayDateString();
 
   const [filterDate, setFilterDate] = useState('');
+  const [page, setPage] = useState(1);
   const [readings, setReadings] = useState([]);
+  const [pagination, setPagination] = useState(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
@@ -31,19 +35,29 @@ export default function Readings() {
     setLoading(true);
     setPageError('');
     try {
-      const params = filterDate ? { date: filterDate } : {};
+      const params = {
+        page,
+        limit: PAGE_SIZE,
+        ...(filterDate ? { date: filterDate } : {}),
+      };
       const data = await fetchReadings(params);
-      setReadings(data);
+      setReadings(data.readings);
+      setPagination(data.pagination);
     } catch (err) {
       setPageError(getApiErrorMessage(err, 'Failed to load readings'));
     } finally {
       setLoading(false);
     }
-  }, [filterDate]);
+  }, [filterDate, page]);
 
   useEffect(() => {
     loadReadings();
   }, [loadReadings]);
+
+  function handleFilterDateChange(nextDate) {
+    setFilterDate(nextDate);
+    setPage(1);
+  }
 
   async function handleFormSubmit(payload) {
     setFormError('');
@@ -55,11 +69,16 @@ export default function Readings() {
         await updateReading(editingReading.id, payload);
         setSuccessMessage('Reading updated successfully.');
         setEditingReading(null);
+        await loadReadings();
       } else {
         await createReading(payload);
         setSuccessMessage('Reading added successfully.');
+        if (page !== 1) {
+          setPage(1);
+        } else {
+          await loadReadings();
+        }
       }
-      await loadReadings();
       return true;
     } catch (err) {
       setFormError(getApiErrorMessage(err, 'Failed to save reading'));
@@ -93,7 +112,11 @@ export default function Readings() {
         setEditingReading(null);
       }
       setSuccessMessage('Reading deleted successfully.');
-      await loadReadings();
+      if (readings.length === 1 && page > 1) {
+        setPage(page - 1);
+      } else {
+        await loadReadings();
+      }
     } catch (err) {
       setPageError(getApiErrorMessage(err, 'Failed to delete reading'));
     } finally {
@@ -128,14 +151,14 @@ export default function Readings() {
             type="date"
             max={today}
             value={filterDate}
-            onChange={(e) => setFilterDate(e.target.value)}
+            onChange={(e) => handleFilterDateChange(e.target.value)}
             className="flex-1 sm:flex-initial rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm font-medium text-slate-900 transition-colors focus:border-teal-600 focus:bg-white focus:outline-none focus:ring-3 focus:ring-teal-600/15"
           />
           {filterDate && (
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => setFilterDate('')}
+              onClick={() => handleFilterDateChange('')}
             >
               Show All
             </Button>
@@ -163,6 +186,9 @@ export default function Readings() {
       ) : (
         <ReadingList
           readings={readings}
+          pagination={pagination}
+          onPageChange={setPage}
+          loading={loading}
           onEdit={handleEdit}
           onDelete={handleDelete}
           deletingId={deletingId}

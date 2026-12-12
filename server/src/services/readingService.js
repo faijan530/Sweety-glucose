@@ -1,7 +1,7 @@
 const prisma = require('../config/prisma');
 const AppError = require('../utils/AppError');
 const { parseUtcDate, formatDateOnly } = require('../utils/dateUtils');
-const { TIME_SLOTS } = require('../validators/readingValidator');
+const { DEFAULT_PAGE, DEFAULT_LIMIT } = require('../validators/readingValidator');
 
 function formatReading(reading) {
   return {
@@ -73,20 +73,33 @@ async function listReadings(userId, filters = {}) {
     where.timeSlot = filters.timeSlot;
   }
 
-  const readings = await prisma.glucoseReading.findMany({
-    where,
-    orderBy: [{ readingDate: 'desc' }, { createdAt: 'asc' }],
-  });
+  const currentPage = filters.page ?? DEFAULT_PAGE;
+  const limit = filters.limit ?? DEFAULT_LIMIT;
+  const skip = (currentPage - 1) * limit;
 
-  readings.sort((a, b) => {
-    const dateDiff = b.readingDate.getTime() - a.readingDate.getTime();
-    if (dateDiff !== 0) {
-      return dateDiff;
-    }
-    return TIME_SLOTS.indexOf(a.timeSlot) - TIME_SLOTS.indexOf(b.timeSlot);
-  });
+  const [readings, totalItems] = await Promise.all([
+    prisma.glucoseReading.findMany({
+      where,
+      orderBy: [{ readingDate: 'desc' }, { timeSlot: 'asc' }],
+      skip,
+      take: limit,
+    }),
+    prisma.glucoseReading.count({ where }),
+  ]);
 
-  return readings.map(formatReading);
+  const totalPages = Math.ceil(totalItems / limit);
+
+  return {
+    readings: readings.map(formatReading),
+    pagination: {
+      currentPage,
+      limit,
+      totalItems,
+      totalPages,
+      hasNextPage: currentPage < totalPages,
+      hasPreviousPage: currentPage > 1,
+    },
+  };
 }
 
 async function getReadingById(userId, id) {

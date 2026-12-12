@@ -14,10 +14,10 @@ async function createReading(req, res, next) {
 
 async function listReadings(req, res, next) {
   try {
-    const readings = await readingService.listReadings(req.user.id, req.query);
+    const result = await readingService.listReadings(req.user.id, req.query);
     return res.status(200).json({
       success: true,
-      data: { readings },
+      data: result,
     });
   } catch (err) {
     return next(err);

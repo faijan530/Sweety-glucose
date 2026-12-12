@@ -2,7 +2,7 @@ import api from './api';
 
 export async function fetchReadings(params = {}) {
   const response = await api.get('/readings', { params });
-  return response.data.data.readings;
+  return response.data.data;
 }
 
 export async function fetchReadingById(id) {

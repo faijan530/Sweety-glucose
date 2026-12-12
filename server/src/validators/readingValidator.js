@@ -1,12 +1,30 @@
 const { z } = require('zod');
 const { isValidDateString, isFutureDate } = require('../utils/dateUtils');
 
+const DEFAULT_PAGE = 1;
+const DEFAULT_LIMIT = 20;
+const MAX_LIMIT = 100;
+
 const TIME_SLOTS = [
   'MORNING_FASTING',
   'AFTER_BREAKFAST',
   'AFTER_LUNCH',
   'AFTER_DINNER',
 ];
+
+function paginationIntField(name, defaultValue, maxValue = null) {
+  return z
+    .string()
+    .regex(/^\d+$/, `${name} must be a positive integer`)
+    .transform(Number)
+    .refine((value) => value >= 1, `${name} must be at least 1`)
+    .refine(
+      (value) => maxValue === null || value <= maxValue,
+      `${name} must be at most ${maxValue}`
+    )
+    .optional()
+    .transform((value) => (value === undefined ? defaultValue : value));
+}
 
 const dateField = z
   .string({ required_error: 'Date is required' })
@@ -59,6 +77,8 @@ const listReadingsQuerySchema = z
     from: optionalFilterDate,
     to: optionalFilterDate,
     timeSlot: timeSlotField.optional(),
+    page: paginationIntField('page', DEFAULT_PAGE),
+    limit: paginationIntField('limit', DEFAULT_LIMIT, MAX_LIMIT),
   })
   .refine((data) => !(data.from && data.to && data.from > data.to), {
     message: '"from" date must not be after "to" date',
@@ -69,6 +89,9 @@ const readingIdParamSchema = z.object({
 });
 
 module.exports = {
+  DEFAULT_PAGE,
+  DEFAULT_LIMIT,
+  MAX_LIMIT,
   TIME_SLOTS,
   createReadingSchema,
   updateReadingSchema,
