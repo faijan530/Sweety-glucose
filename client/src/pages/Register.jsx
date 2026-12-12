@@ -4,11 +4,12 @@ import Button from '../components/common/Button';
 import ErrorMessage from '../components/common/ErrorMessage';
 import Input from '../components/common/Input';
 import { useAuth } from '../hooks/useAuth';
+import { getHomePathForRole } from '../routes/ProtectedRoute';
 import { getApiErrorMessage } from '../services/api';
 import { validateRegister } from '../utils/validation';
 
 export default function Register() {
-  const { isAuthenticated, register } = useAuth();
+  const { isAuthenticated, register, user } = useAuth();
   const navigate = useNavigate();
 
   const [name, setName] = useState('');
@@ -20,7 +21,7 @@ export default function Register() {
   const [submitting, setSubmitting] = useState(false);
 
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={getHomePathForRole(user?.role)} replace />;
   }
 
   async function handleSubmit(event) {
@@ -37,12 +38,12 @@ export default function Register() {
     setSubmitting(true);
 
     try {
-      await register({
+      const registeredUser = await register({
         name: name.trim(),
         email: email.trim(),
         password,
       });
-      navigate('/dashboard');
+      navigate(getHomePathForRole(registeredUser?.role));
     } catch (error) {
       setApiError(getApiErrorMessage(error, 'Failed to create account'));
     } finally {
@@ -132,13 +133,14 @@ export default function Register() {
         <div className="p-6 sm:p-11 md:col-span-7 flex flex-col justify-center">
           <div className="mb-7">
             <span className="inline-flex items-center rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-700 ring-1 ring-teal-600/15">
-              Get Started
+              Patient Registration
             </span>
             <h2 className="mt-3 text-2xl font-bold tracking-tight text-slate-900">
               Create your account
             </h2>
             <p className="mt-1.5 text-sm text-slate-500">
-              Fill in your details below to begin tracking your readings.
+              Creates a personal Patient account. Doctor accounts are
+              provisioned securely by an administrator.
             </p>
           </div>
 

@@ -1,6 +1,7 @@
 const express = require('express');
 const exportController = require('../controllers/exportController');
 const { authenticate } = require('../middleware/authMiddleware');
+const { requireRole } = require('../middleware/roleMiddleware');
 const { validate } = require('../middleware/validateMiddleware');
 const {
   monthlyExportSchema,
@@ -10,6 +11,7 @@ const {
 const router = express.Router();
 
 router.use(authenticate);
+router.use(requireRole('PATIENT'));
 
 router.post(
   '/monthly',

@@ -193,10 +193,35 @@ Allowed `timeSlot` values: `MORNING_FASTING`, `AFTER_BREAKFAST`, `AFTER_LUNCH`, 
 ### Reports
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
-| `GET` | `/api/reports/daily?date=YYYY-MM-DD` | Protected | Daily highest, lowest, average (1 decimal), count, and slot list |
-| `GET` | `/api/reports/month-to-date?date=YYYY-MM-DD` | Protected | Month 1st through `date` summary |
-| `GET` | `/api/reports/monthly?date=YYYY-MM-DD` | Protected | Complete previous calendar month summary relative to `date` |
-| `GET` | `/api/reports/monthly-trend?month=YYYY-MM` | Protected | Daily average readings across the selected month (dates with readings only) |
+| `GET` | `/api/reports/daily?date=YYYY-MM-DD` | Patient | Daily highest, lowest, average (1 decimal), count, and slot list |
+| `GET` | `/api/reports/month-to-date?date=YYYY-MM-DD` | Patient | Month 1st through `date` summary |
+| `GET` | `/api/reports/monthly?date=YYYY-MM-DD` | Patient | Complete previous calendar month summary relative to `date` |
+| `GET` | `/api/reports/monthly-trend?month=YYYY-MM` | Patient | Daily average readings across the selected month (dates with readings only) |
+
+### Background CSV Exports
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| `POST` | `/api/exports/monthly` | Patient | Queue async BullMQ monthly CSV export (`202 Accepted`) |
+| `GET` | `/api/exports/:jobId/status` | Patient | Check queued/completed/failed export status |
+| `GET` | `/api/exports/:jobId/download` | Patient | Download generated CSV for owned export |
+
+### Doctor & Patient Consent Workflow
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| `POST` | `/api/doctor/patient-requests` | Doctor | Request read-only access using `patientEmail` (`PENDING`) |
+| `GET` | `/api/doctor/patient-requests` | Doctor | List outgoing access requests (`?status=`) |
+| `GET` | `/api/doctor/patients` | Doctor | List `APPROVED` patients |
+| `GET` | `/api/doctor/patients/:patientId/readings` | Doctor | View paginated readings of an approved patient |
+| `GET` | `/api/doctor/patients/:patientId/reports/daily` | Doctor | View daily report of an approved patient |
+| `GET` | `/api/doctor/patients/:patientId/reports/month-to-date` | Doctor | View month-to-date report of an approved patient |
+| `GET` | `/api/doctor/patients/:patientId/reports/monthly` | Doctor | View previous-month report of an approved patient |
+| `GET` | `/api/doctor/patients/:patientId/reports/monthly-trend` | Doctor | View monthly trend of an approved patient |
+| `GET` | `/api/patient/doctor-requests` | Patient | List incoming/connected doctor relationships (`?status=`) |
+| `PATCH` | `/api/patient/doctor-requests/:id/approve` | Patient | Approve a pending doctor request (`APPROVED`) |
+| `PATCH` | `/api/patient/doctor-requests/:id/reject` | Patient | Reject a pending doctor request (`REVOKED`) |
+| `PATCH` | `/api/patient/doctors/:doctorId/revoke` | Patient | Revoke a connected doctor's access (`REVOKED`) |
+
+For detailed RBAC rules, authorization matrix, CLI doctor provisioning (`npm run promote:doctor -- --email <email>`), and database ER diagram, see [docs/DOCTOR_RBAC.md](docs/DOCTOR_RBAC.md).
 
 ---
 

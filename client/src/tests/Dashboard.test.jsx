@@ -3,9 +3,11 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { useAuth } from '../hooks/useAuth';
 import Dashboard from '../pages/Dashboard';
+import * as doctorService from '../services/doctor.service';
 import * as reportService from '../services/report.service';
 
 vi.mock('../hooks/useAuth');
+vi.mock('../services/doctor.service');
 vi.mock('../services/report.service');
 vi.mock('recharts', async () => {
   const actual = await vi.importActual('recharts');
@@ -20,8 +22,14 @@ vi.mock('recharts', async () => {
 describe('Dashboard Integration & Date/Month Selection', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    doctorService.fetchPatientDoctorRequests.mockResolvedValue([]);
     useAuth.mockReturnValue({
-      user: { id: 'u1', name: 'Demo Patient', email: 'demo@sweety.app' },
+      user: {
+        id: 'u1',
+        name: 'Demo Patient',
+        email: 'demo@sweety.app',
+        role: 'PATIENT',
+      },
     });
   });
 

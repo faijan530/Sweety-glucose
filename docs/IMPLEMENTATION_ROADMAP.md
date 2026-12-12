@@ -14,7 +14,7 @@ This roadmap sequences the **7 planned enhancements** incrementally so each phas
 | **Phase 4** | Docker Compose | Completed | None (Docker engine on host) | No | Low |
 | **Phase 5** | Redis Report Caching | Completed | `ioredis` | No | Medium |
 | **Phase 6** | BullMQ Background Jobs | Completed | `bullmq` | No | Medium |
-| **Phase 7** | Doctor Role & Patient Authorization | Pending | None | Yes (`UserRole` enum + `DoctorPatient` link) | High |
+| **Phase 7** | Doctor Role & Patient Authorization | Completed | None | Yes (`UserRole` enum + `DoctorPatient` link) | High |
 
 ---
 
@@ -150,31 +150,26 @@ Generate Monthly Report CSV exports asynchronously using a separate BullMQ worke
 
 ---
 
-## Phase 7 — Doctor Role & Patient Authorization
+## Phase 7 — Doctor Role & Patient Authorization *(Completed)*
 
 ### Goal
-Introduce role-based access control (`PATIENT` default, `DOCTOR`) and explicit doctor-patient assignment so doctors can view assigned patients' readings and reports while remaining blocked from unassigned patients and unauthorized mutations.
+Introduce role-based access control (`PATIENT` default, `DOCTOR`), explicit doctor-patient consent workflow (`PENDING` -> `APPROVED` / `REVOKED`), and read-only patient monitoring while keeping public registration strictly `PATIENT` and protecting all private patient mutations.
 
-### Affected Files
+### Implemented Files
 - **Database (`server/prisma/`):**
-  - `server/prisma/schema.prisma` — add `enum UserRole { PATIENT DOCTOR }`, `role UserRole @default(PATIENT)` on `User`, and `DoctorPatient` join table (`doctorId`, `patientId`, `@@unique([doctorId, patientId])`)
-  - New Prisma migration (`npx prisma migrate dev --name add_doctor_role`)
-  - `server/prisma/seed.js` — optionally seed a demo doctor assigned to `demo@sweety.app`
+  - `server/prisma/schema.prisma` — added `UserRole`, `RelationshipStatus`, `User.role` (default `PATIENT`), and `DoctorPatient` (`@@unique([doctorId, patientId])`, status indexes, cascade FKs)
+  - `server/prisma/migrations/20261212072853_add_doctor_role_and_relationships/migration.sql` — non-destructive role column default (`PATIENT`), `DoctorPatient` table, indexes, FKs, and `CHECK ("doctorId" <> "patientId")`
 - **Backend:**
-  - `server/src/middleware/authMiddleware.js` — include `role` on `req.user`, add `requireRole(...roles)` middleware
-  - `server/src/services/authService.js` & `server/src/validators/authValidator.js` — return `role` in user responses (keep public registration strictly `PATIENT` by default so users cannot self-assign `DOCTOR`!)
-  - `server/src/services/doctorService.js`, `server/src/controllers/doctorController.js`, `server/src/routes/doctorRoutes.js` — endpoints for listing assigned patients (`GET /api/doctor/patients`) and viewing an assigned patient's readings/reports (`GET /api/doctor/patients/:patientId/readings`, `GET /api/doctor/patients/:patientId/reports/*`), verifying active `DoctorPatient` assignment (`403` if unassigned)
-  - `server/src/app.js` — mount `/api/doctor`
-  - `server/tests/doctor.test.js` — test RBAC (`PATIENT` blocked from `/api/doctor/*` → `403`), assigned patient access (`200`), unassigned patient access (`403`), and preventing doctors from mutating patient readings
+  - `server/src/middleware/authMiddleware.js` & `roleMiddleware.js` — loads live `req.user.role` and enforces `requireRole(...)`
+  - `server/src/services/authService.js` — forces `role: 'PATIENT'` on public signup and includes `role` in JWT & auth responses
+  - `server/src/routes/readingRoutes.js`, `reportRoutes.js`, `exportRoutes.js` — restricted to `PATIENT` via `requireRole('PATIENT')`
+  - `server/src/validators/doctorValidator.js`, `server/src/services/doctorService.js`, `doctorController.js`, `patientController.js`, `doctorRoutes.js`, `patientRoutes.js`, `app.js` — `/api/doctor/*` and `/api/patient/*` consent, revocation, and read-only report/reading endpoints
+  - `server/src/scripts/promoteToDoctor.js` & `server/package.json` (`promote:doctor`) — safe CLI script with confirmation to promote an account to `DOCTOR`
+  - `server/tests/doctor.test.js` — RBAC, consent workflow, revocation, IDOR, and self-assignment tests
 - **Frontend:**
-  - `client/src/context/AuthContext.jsx` — store `user.role`
-  - `client/src/routes/ProtectedRoute.jsx` — support optional `allowedRoles` prop
-  - `client/src/components/layout/Navbar.jsx` — show role-appropriate navigation links (`Doctor Portal` when `user.role === 'DOCTOR'`)
-  - `client/src/services/doctor.service.js` — API client for doctor endpoints
-  - `client/src/pages/DoctorDashboard.jsx` (and/or read-only patient report view) — patient selector + read-only daily/MTD/monthly reports
-  - `client/src/App.jsx` — route `/doctor` protected by `allowedRoles={['DOCTOR']}`
-- **Dependencies:** None.
-- **Risks & Compatibility:**
-  - **Privilege escalation risk:** Never allow `role: 'DOCTOR'` to be chosen freely on `POST /api/auth/register` without an explicit admin/invite mechanism; default all public registrations to `PATIENT` and provision doctor accounts via seed/admin flow.
-  - **Cache key isolation (Phase 5 interaction):** Caching reports keyed by target `patientId` ensures doctor views reuse or respect the patient's `report_version:${patientId}`.
-  - **Backward compatibility:** Existing `User` rows safely receive `role = 'PATIENT'` via `@default(PATIENT)` in the migration without breaking existing patients or tests.
+  - `client/src/services/doctor.service.js`, `client/src/routes/ProtectedRoute.jsx`, `Navbar.jsx`, `Login.jsx`, `Register.jsx`, `App.jsx` — role-aware navigation & guards
+  - `client/src/components/patient/DoctorAccessPanel.jsx` & `Dashboard.jsx` — patient request approval/rejection and access revocation UI
+  - `client/src/components/readings/ReadingList.jsx` & `ReadingItem.jsx` (`readOnly`), `DoctorDashboard.jsx`, `DoctorPatientDetail.jsx` — doctor access requests, approved patient list, and read-only patient readings/reports
+  - `client/src/tests/DoctorRbac.test.jsx` & `Dashboard.test.jsx` — role routing, consent panel, and doctor portal UI tests
+- **Docs:**
+  - `docs/DOCTOR_RBAC.md` & `README.md` — user roles, authorization matrix, consent workflow, API overview, and ER diagram

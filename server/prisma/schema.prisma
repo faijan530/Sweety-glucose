@@ -14,14 +14,43 @@ enum TimeSlot {
   AFTER_DINNER
 }
 
+enum UserRole {
+  PATIENT
+  DOCTOR
+}
+
+enum RelationshipStatus {
+  PENDING
+  APPROVED
+  REVOKED
+}
+
 model User {
-  id           String           @id @default(uuid())
-  name         String
-  email        String           @unique
-  passwordHash String
-  readings     GlucoseReading[]
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
+  id               String           @id @default(uuid())
+  name             String
+  email            String           @unique
+  role             UserRole         @default(PATIENT)
+  passwordHash     String
+  readings         GlucoseReading[]
+  doctorRelations  DoctorPatient[]  @relation("DoctorRelationships")
+  patientRelations DoctorPatient[]  @relation("PatientRelationships")
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+}
+
+model DoctorPatient {
+  id        String             @id @default(uuid())
+  doctorId  String
+  patientId String
+  doctor    User               @relation("DoctorRelationships", fields: [doctorId], references: [id], onDelete: Cascade)
+  patient   User               @relation("PatientRelationships", fields: [patientId], references: [id], onDelete: Cascade)
+  status    RelationshipStatus @default(PENDING)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  @@unique([doctorId, patientId])
+  @@index([doctorId, status])
+  @@index([patientId, status])
 }
 
 model GlucoseReading {

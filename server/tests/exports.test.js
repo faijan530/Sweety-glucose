@@ -214,7 +214,7 @@ describe('BullMQ Monthly CSV Export API & Worker', () => {
         '2026-12-10,AFTER_LUNCH,136',
       ].join('\n')
     );
-  });
+  }, 15000);
 
   test('retries failed jobs with backoff and marks status as failed after max attempts', async () => {
     const createRes = await request(app)

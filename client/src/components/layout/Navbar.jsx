@@ -2,11 +2,13 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import Button from '../common/Button';
 
-const NAV_LINKS = [
+const PATIENT_NAV_LINKS = [
   { to: '/dashboard', label: 'Dashboard' },
   { to: '/readings', label: 'Readings' },
   { to: '/reports', label: 'Reports' },
 ];
+
+const DOCTOR_NAV_LINKS = [{ to: '/doctor', label: 'Doctor Portal' }];
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -17,6 +19,9 @@ export default function Navbar() {
     navigate('/login');
   }
 
+  const isDoctor = user?.role === 'DOCTOR';
+  const navLinks = isDoctor ? DOCTOR_NAV_LINKS : PATIENT_NAV_LINKS;
+  const homePath = isDoctor ? '/doctor' : '/dashboard';
   const initial = user?.name?.trim()?.charAt(0)?.toUpperCase() || 'U';
 
   return (
@@ -24,7 +29,7 @@ export default function Navbar() {
       <div className="mx-auto max-w-5xl px-3 sm:px-4 py-3 space-y-3 md:space-y-0 md:flex md:items-center md:justify-between md:gap-4">
         <div className="flex items-center justify-between gap-4">
           <NavLink
-            to="/dashboard"
+            to={homePath}
             className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-slate-900"
           >
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-teal-600 to-emerald-600 text-white shadow-sm shadow-teal-900/15">
@@ -47,7 +52,7 @@ export default function Navbar() {
           <div className="flex items-center gap-2.5 md:hidden">
             {user && (
               <span
-                title={user.name}
+                title={`${user.name} (${user.role || 'PATIENT'})`}
                 className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-600 text-xs font-bold text-white"
               >
                 {initial}
@@ -59,8 +64,12 @@ export default function Navbar() {
           </div>
         </div>
 
-        <nav className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100/90 p-1 ring-1 ring-slate-900/5 md:flex md:items-center">
-          {NAV_LINKS.map((link) => (
+        <nav
+          className={`grid gap-1 rounded-xl bg-slate-100/90 p-1 ring-1 ring-slate-900/5 md:flex md:items-center ${
+            navLinks.length === 1 ? 'grid-cols-1' : 'grid-cols-3'
+          }`}
+        >
+          {navLinks.map((link) => (
             <NavLink
               key={link.to}
               to={link.to}
@@ -85,6 +94,9 @@ export default function Navbar() {
               </span>
               <span className="text-xs font-semibold text-slate-700">
                 {user.name}
+              </span>
+              <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-teal-700">
+                {isDoctor ? 'Doctor' : 'Patient'}
               </span>
             </div>
           )}

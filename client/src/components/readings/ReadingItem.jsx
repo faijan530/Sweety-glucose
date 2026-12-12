@@ -8,6 +8,7 @@ export default function ReadingItem({
   onDelete,
   deleting = false,
   view = 'table',
+  readOnly = false,
 }) {
   const [confirming, setConfirming] = useState(false);
 
@@ -74,9 +75,11 @@ export default function ReadingItem({
           </span>
         </div>
 
-        <div className="flex justify-end border-t border-slate-100 pt-3">
-          {actionControls}
-        </div>
+        {!readOnly && (
+          <div className="flex justify-end border-t border-slate-100 pt-3">
+            {actionControls}
+          </div>
+        )}
       </div>
     );
   }
@@ -100,7 +103,9 @@ export default function ReadingItem({
           {reading.value} mg/dL
         </span>
       </td>
-      <td className="px-5 py-3.5 text-right">{actionControls}</td>
+      {!readOnly && (
+        <td className="px-5 py-3.5 text-right">{actionControls}</td>
+      )}
     </tr>
   );
 }

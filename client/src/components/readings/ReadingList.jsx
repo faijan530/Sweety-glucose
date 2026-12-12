@@ -9,6 +9,7 @@ export default function ReadingList({
   onEdit,
   onDelete,
   deletingId = null,
+  readOnly = false,
 }) {
   if (readings.length === 0) {
     return (
@@ -18,7 +19,9 @@ export default function ReadingList({
             No glucose readings found.
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Add a reading using the form above or choose a different date filter.
+            {readOnly
+              ? 'No readings matched this patient or date filter.'
+              : 'Add a reading using the form above or choose a different date filter.'}
           </p>
         </div>
 
@@ -44,6 +47,7 @@ export default function ReadingList({
             onDelete={onDelete}
             deleting={deletingId === reading.id}
             view="card"
+            readOnly={readOnly}
           />
         ))}
       </div>
@@ -61,9 +65,11 @@ export default function ReadingList({
               <th className="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Value
               </th>
-              <th className="px-5 py-3.5 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Actions
-              </th>
+              {!readOnly && (
+                <th className="px-5 py-3.5 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  Actions
+                </th>
+              )}
             </tr>
           </thead>
           <tbody className="bg-white">
@@ -75,6 +81,7 @@ export default function ReadingList({
                 onDelete={onDelete}
                 deleting={deletingId === reading.id}
                 view="table"
+                readOnly={readOnly}
               />
             ))}
           </tbody>

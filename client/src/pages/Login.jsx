@@ -4,11 +4,12 @@ import Button from '../components/common/Button';
 import ErrorMessage from '../components/common/ErrorMessage';
 import Input from '../components/common/Input';
 import { useAuth } from '../hooks/useAuth';
+import { getHomePathForRole } from '../routes/ProtectedRoute';
 import { getApiErrorMessage } from '../services/api';
 import { validateLogin } from '../utils/validation';
 
 export default function Login() {
-  const { isAuthenticated, login } = useAuth();
+  const { isAuthenticated, login, user } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
@@ -19,7 +20,7 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false);
 
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={getHomePathForRole(user?.role)} replace />;
   }
 
   async function handleSubmit(event) {
@@ -36,8 +37,8 @@ export default function Login() {
     setSubmitting(true);
 
     try {
-      await login({ email: email.trim(), password });
-      navigate('/dashboard');
+      const signedInUser = await login({ email: email.trim(), password });
+      navigate(getHomePathForRole(signedInUser?.role));
     } catch (error) {
       setApiError(getApiErrorMessage(error, 'Failed to sign in'));
     } finally {
@@ -127,13 +128,13 @@ export default function Login() {
         <div className="p-6 sm:p-11 md:col-span-7 flex flex-col justify-center">
           <div className="mb-7">
             <span className="inline-flex items-center rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-700 ring-1 ring-teal-600/15">
-              Patient Portal
+              Account Login
             </span>
             <h2 className="mt-3 text-2xl font-bold tracking-tight text-slate-900">
               Sign in to your account
             </h2>
             <p className="mt-1.5 text-sm text-slate-500">
-              Enter your email and password to view today&apos;s readings.
+              Enter your email and password to continue.
             </p>
           </div>
 

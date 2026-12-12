@@ -22,17 +22,19 @@ async function registerUser({ name, email, password }) {
       data: {
         name,
         email,
+        role: 'PATIENT',
         passwordHash,
       },
       select: {
         id: true,
         name: true,
         email: true,
+        role: true,
         createdAt: true,
       },
     });
 
-    const token = signToken({ userId: user.id });
+    const token = signToken({ userId: user.id, role: user.role });
     return { user, token };
   } catch (err) {
     if (err.code === 'P2002') {
@@ -49,6 +51,7 @@ async function loginUser({ email, password }) {
       id: true,
       name: true,
       email: true,
+      role: true,
       passwordHash: true,
       createdAt: true,
     },
@@ -63,11 +66,12 @@ async function loginUser({ email, password }) {
     throw new AppError('Invalid email or password', 401);
   }
 
-  const token = signToken({ userId: user.id });
+  const token = signToken({ userId: user.id, role: user.role });
   const safeUser = {
     id: user.id,
     name: user.name,
     email: user.email,
+    role: user.role,
     createdAt: user.createdAt,
   };
 

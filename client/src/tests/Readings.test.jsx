@@ -250,10 +250,13 @@ describe('Readings Page Pagination & States', () => {
     await waitFor(() => {
       expect(readingService.fetchReadingById).toHaveBeenCalledWith('r-10');
     });
+    const updateButton = await screen.findByRole('button', {
+      name: /update reading/i,
+    });
     const valueInput = screen.getByLabelText(/glucose value/i);
     await user.clear(valueInput);
     await user.type(valueInput, '102');
-    await user.click(screen.getByRole('button', { name: /update reading/i }));
+    await user.click(updateButton);
 
     await waitFor(() => {
       expect(readingService.updateReading).toHaveBeenCalledWith('r-10', {

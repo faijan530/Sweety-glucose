@@ -7,6 +7,7 @@ import DailyGlucoseChart from '../components/reports/DailyGlucoseChart';
 import DailyReadingList from '../components/reports/DailyReadingList';
 import MonthlyGlucoseChart from '../components/reports/MonthlyGlucoseChart';
 import ReportSummary from '../components/reports/ReportSummary';
+import DoctorAccessPanel from '../components/patient/DoctorAccessPanel';
 import { useAuth } from '../hooks/useAuth';
 import { getApiErrorMessage } from '../services/api';
 import {
@@ -164,6 +165,8 @@ export default function Dashboard() {
           error={trendError}
         />
       </div>
+
+      {user?.role !== 'DOCTOR' && <DoctorAccessPanel />}
     </div>
   );
 }

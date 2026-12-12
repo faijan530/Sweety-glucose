@@ -1,6 +1,7 @@
 const express = require('express');
 const reportController = require('../controllers/reportController');
 const { authenticate } = require('../middleware/authMiddleware');
+const { requireRole } = require('../middleware/roleMiddleware');
 const { validate } = require('../middleware/validateMiddleware');
 const {
   reportQuerySchema,
@@ -10,6 +11,7 @@ const {
 const router = express.Router();
 
 router.use(authenticate);
+router.use(requireRole('PATIENT'));
 
 router.get(
   '/daily',

@@ -1,9 +1,13 @@
 import { Navigate, Outlet } from 'react-router-dom';
-import { useAuth } from '../hooks/useAuth';
 import Loader from '../components/common/Loader';
+import { useAuth } from '../hooks/useAuth';
 
-export default function ProtectedRoute() {
-  const { isAuthenticated, loading } = useAuth();
+export function getHomePathForRole(role) {
+  return role === 'DOCTOR' ? '/doctor' : '/dashboard';
+}
+
+export default function ProtectedRoute({ allowedRoles = null }) {
+  const { isAuthenticated, loading, user } = useAuth();
 
   if (loading) {
     return (
@@ -15,6 +19,11 @@ export default function ProtectedRoute() {
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+
+  const userRole = user?.role || 'PATIENT';
+  if (allowedRoles && !allowedRoles.includes(userRole)) {
+    return <Navigate to={getHomePathForRole(userRole)} replace />;
   }
 
   return <Outlet />;

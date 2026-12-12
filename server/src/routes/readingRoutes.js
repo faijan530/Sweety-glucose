@@ -1,6 +1,7 @@
 const express = require('express');
 const readingController = require('../controllers/readingController');
 const { authenticate } = require('../middleware/authMiddleware');
+const { requireRole } = require('../middleware/roleMiddleware');
 const { validate } = require('../middleware/validateMiddleware');
 const {
   createReadingSchema,
@@ -12,6 +13,7 @@ const {
 const router = express.Router();
 
 router.use(authenticate);
+router.use(requireRole('PATIENT'));
 
 router.post('/', validate(createReadingSchema), readingController.createReading);
 router.get(
