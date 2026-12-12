@@ -13,7 +13,7 @@ This roadmap sequences the **7 planned enhancements** incrementally so each phas
 | **Phase 3** | Recharts Visualizations | Completed | `recharts` | No | Low–Medium |
 | **Phase 4** | Docker Compose | Completed | None (Docker engine on host) | No | Low |
 | **Phase 5** | Redis Report Caching | Completed | `ioredis` | No | Medium |
-| **Phase 6** | BullMQ Background Jobs | Pending | `bullmq` (+ `ioredis`) | No | Medium |
+| **Phase 6** | BullMQ Background Jobs | Completed | `bullmq` | No | Medium |
 | **Phase 7** | Doctor Role & Patient Authorization | Pending | None | Yes (`UserRole` enum + `DoctorPatient` link) | High |
 
 ---
@@ -125,24 +125,28 @@ Cache `GET /api/reports/daily`, `GET /api/reports/month-to-date`, and `GET /api/
 
 ---
 
-## Phase 6 — BullMQ Background Jobs (Daily Reminder Log)
+## Phase 6 — BullMQ Background Report Export *(Completed)*
 
 ### Goal
-Run a scheduled BullMQ job that checks users with fewer than 4 readings for the current day and logs a structured reminder notification (plus optional queue inspection/test coverage).
+Generate Monthly Report CSV exports asynchronously using a separate BullMQ worker so API requests stay non-blocking, with authenticated status polling, private download authorization, retries with exponential backoff, and expired file cleanup.
 
-### Affected Files
+### Implemented Files
 - **Backend:**
-  - `server/package.json` — add `bullmq` (shares `ioredis` from Phase 5)
-  - `server/src/config/env.js`, `.env.example` — add `ENABLE_JOBS` / `REMINDER_CRON` config
-  - `server/src/jobs/reminderQueue.js` — BullMQ `Queue` and repeatable scheduler setup
-  - `server/src/jobs/reminderWorker.js` — worker querying users with `< 4` readings for today (`getTodayDateString()`) and logging reminders cleanly
-  - `server/src/server.js` — initialize queue/worker on server startup (NOT in `app.js`, so Supertest suites don't spawn background Redis workers!) and handle graceful shutdown (`SIGINT`/`SIGTERM`)
-  - `server/tests/` — unit tests for the reminder job handler logic (mocking queue or testing DB query helper directly)
-- **Frontend:** None (unless an optional notification view is requested later).
-- **Dependencies (`server`):** `bullmq` (requires `ioredis` + Redis `>= 5.0`).
-- **Risks & Compatibility:**
-  - **Supertest isolation:** Never start BullMQ workers inside `app.js`; only attach them in `server.js` (or a dedicated worker entrypoint) so Jest tests stay fast and deterministic.
-  - **Prisma `@db.Date` query:** Group `GlucoseReading` by `userId` where `readingDate = parseUtcDate(getTodayDateString())` and compare against users (`count < 4`, including users with `0` readings).
+  - `server/package.json` — added `bullmq` and `"worker": "node src/jobs/exportWorker.js"` script
+  - `server/src/config/env.js`, `.env.example`, `.gitignore`, `server/.dockerignore` — export directory (`EXPORT_DIR`), TTL (`EXPORT_FILE_TTL_MS`), worker concurrency, and retry config
+  - `server/src/validators/exportValidator.js` — Zod schemas for `month`, `jobId`, and worker payload
+  - `server/src/jobs/exportQueue.js` — BullMQ `Queue` with `attempts: 3` and exponential backoff
+  - `server/src/jobs/exportProcessor.js` — CSV generation (injection-safe), unique filenames, and expired-file cleanup
+  - `server/src/jobs/exportWorker.js` — standalone worker process separate from Express `server.js`
+  - `server/src/services/exportService.js`, `exportController.js`, `exportRoutes.js`, `app.js`, `server.js` — `POST /api/exports/monthly` (`202`), `GET /api/exports/:jobId/status`, `GET /api/exports/:jobId/download`
+  - `docker-compose.yml` — added `worker` service sharing `sweety_exports` volume with `server`
+  - `server/tests/exports.test.js` — BullMQ integration tests against isolated Redis covering job creation, deduplication, worker completion, retries/failure, ownership (`403`), download, and expired file cleanup
+- **Frontend:**
+  - `client/src/services/report.service.js` — added `requestMonthlyExport`, `fetchExportStatus`, `downloadExportCsv`
+  - `client/src/components/reports/MonthlyExportCard.jsx` & `client/src/pages/Reports.jsx` — monthly CSV export trigger, status polling, and authenticated download button
+  - `client/src/tests/Reports.test.jsx` — tested CSV export request, status polling, and download
+- **Docs:**
+  - `docs/BULLMQ_EXPORTS.md` — documents queue, worker, API flow, and security controls
 
 ---
 

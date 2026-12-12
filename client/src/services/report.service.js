@@ -21,3 +21,27 @@ export async function fetchMonthlyTrend(month) {
   });
   return response.data.data.report;
 }
+
+export async function requestMonthlyExport(month) {
+  const response = await api.post('/exports/monthly', { month });
+  return response.data.data;
+}
+
+export async function fetchExportStatus(jobId) {
+  const response = await api.get(`/exports/${jobId}/status`);
+  return response.data.data;
+}
+
+export async function downloadExportCsv(jobId, month) {
+  const response = await api.get(`/exports/${jobId}/download`, {
+    responseType: 'blob',
+  });
+  const blobUrl = URL.createObjectURL(response.data);
+  const link = document.createElement('a');
+  link.href = blobUrl;
+  link.download = `sweety-glucose-${month}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(blobUrl);
+}

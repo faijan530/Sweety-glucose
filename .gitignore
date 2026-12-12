@@ -21,6 +21,8 @@ npm-debug.log*
 coverage/
 client/coverage/
 server/coverage/
+tmp/
+server/tmp/
 
 # OS / Editor
 .DS_Store

@@ -1,3 +1,4 @@
+const path = require('path');
 const dotenv = require('dotenv');
 
 dotenv.config();
@@ -14,6 +15,12 @@ const env = {
   cacheTtlDaily: Number(process.env.CACHE_TTL_DAILY) || 60,
   cacheTtlMtd: Number(process.env.CACHE_TTL_MTD) || 120,
   cacheTtlMonthly: Number(process.env.CACHE_TTL_MONTHLY) || 300,
+  exportDir:
+    process.env.EXPORT_DIR || path.resolve(__dirname, '../../tmp/exports'),
+  exportFileTtlMs: Number(process.env.EXPORT_FILE_TTL_MS) || 3600 * 1000,
+  exportWorkerConcurrency: Number(process.env.EXPORT_WORKER_CONCURRENCY) || 2,
+  exportJobAttempts: Number(process.env.EXPORT_JOB_ATTEMPTS) || 3,
+  exportBackoffDelayMs: Number(process.env.EXPORT_BACKOFF_DELAY_MS) || 1000,
 };
 
 module.exports = env;

@@ -51,6 +51,9 @@ services:
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
       CLIENT_URL: ${DOCKER_CLIENT_URL:-http://localhost:3000}
       APP_TIMEZONE: ${APP_TIMEZONE:-UTC}
+      EXPORT_DIR: /app/tmp/exports
+    volumes:
+      - sweety_exports:/app/tmp/exports
     ports:
       - "${SERVER_PORT:-5000}:5000"
     healthcheck:
@@ -65,6 +68,28 @@ services:
       timeout: 5s
       retries: 5
       start_period: 15s
+
+  worker:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    command: ["node", "src/jobs/exportWorker.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      REDIS_URL: redis://redis:6379
+      APP_TIMEZONE: ${APP_TIMEZONE:-UTC}
+      EXPORT_DIR: /app/tmp/exports
+      EXPORT_FILE_TTL_MS: ${EXPORT_FILE_TTL_MS:-3600000}
+      EXPORT_WORKER_CONCURRENCY: ${EXPORT_WORKER_CONCURRENCY:-2}
+    volumes:
+      - sweety_exports:/app/tmp/exports
 
   client:
     build:
@@ -83,3 +108,4 @@ services:
 volumes:
   sweety_pgdata:
   sweety_redisdata:
+  sweety_exports:

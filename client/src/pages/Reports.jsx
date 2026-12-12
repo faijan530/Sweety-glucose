@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import ErrorMessage from '../components/common/ErrorMessage';
 import Loader from '../components/common/Loader';
 import DailyReadingList from '../components/reports/DailyReadingList';
+import MonthlyExportCard from '../components/reports/MonthlyExportCard';
 import ReportSummary from '../components/reports/ReportSummary';
 import { getApiErrorMessage } from '../services/api';
 import {
@@ -94,6 +95,11 @@ export default function Reports() {
       </div>
 
       <ErrorMessage message={error} />
+
+      <MonthlyExportCard
+        defaultMonth={selectedDate.slice(0, 7)}
+        maxMonth={today.slice(0, 7)}
+      />
 
       {loading ? (
         <Loader text="Loading reports..." />

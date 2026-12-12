@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import Reports from '../pages/Reports';
 import * as reportService from '../services/report.service';
@@ -158,6 +159,74 @@ describe('Reports Page', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       /reports service error/i
+    );
+  });
+
+  test('triggers monthly CSV export, polls status to completed, and downloads CSV', async () => {
+    const user = userEvent.setup();
+
+    reportService.fetchDailyReport.mockResolvedValueOnce({
+      date: '2026-12-12',
+      totalReadings: 0,
+      highest: null,
+      lowest: null,
+      average: null,
+      readings: [],
+    });
+    reportService.fetchMonthToDateReport.mockResolvedValueOnce({
+      startDate: '2026-12-01',
+      endDate: '2026-12-12',
+      totalReadings: 0,
+      highest: null,
+      lowest: null,
+      average: null,
+    });
+    reportService.fetchMonthlyReport.mockResolvedValueOnce({
+      year: 2026,
+      month: 11,
+      startDate: '2026-11-01',
+      endDate: '2026-11-30',
+      totalReadings: 0,
+      highest: null,
+      lowest: null,
+      average: null,
+    });
+
+    reportService.requestMonthlyExport.mockResolvedValueOnce({
+      jobId: 'job-99',
+      status: 'queued',
+      month: '2026-12',
+    });
+    reportService.fetchExportStatus.mockResolvedValueOnce({
+      jobId: 'job-99',
+      status: 'completed',
+      month: '2026-12',
+      rowCount: 4,
+    });
+    reportService.downloadExportCsv.mockResolvedValueOnce();
+
+    render(<Reports />);
+    await screen.findByText('Daily Report');
+
+    await user.click(
+      screen.getByRole('button', { name: /export monthly csv/i })
+    );
+
+    expect(reportService.requestMonthlyExport).toHaveBeenCalledWith('2026-12');
+    expect(await screen.findByText(/queued/i)).toBeInTheDocument();
+
+    const downloadBtn = await screen.findByRole(
+      'button',
+      { name: /download csv/i },
+      { timeout: 3000 }
+    );
+    expect(screen.getByText(/completed/i)).toBeInTheDocument();
+    expect(screen.getByText(/4 readings/i)).toBeInTheDocument();
+
+    await user.click(downloadBtn);
+    expect(reportService.downloadExportCsv).toHaveBeenCalledWith(
+      'job-99',
+      '2026-12'
     );
   });
 });
