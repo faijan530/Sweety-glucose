@@ -11,7 +11,7 @@ This roadmap sequences the **7 planned enhancements** incrementally so each phas
 | **Phase 1** | Pagination (`GET /api/readings`) | Completed | None | No | Low |
 | **Phase 2** | Frontend Tests (Vitest + RTL) | Completed | `vitest`, `@testing-library/react`, `@testing-library/jest-dom`, `@testing-library/user-event`, `jsdom` | No | Low |
 | **Phase 3** | Recharts Visualizations | Completed | `recharts` | No | Low–Medium |
-| **Phase 4** | Docker Compose | Pending | None (Docker engine on host) | No | Low |
+| **Phase 4** | Docker Compose | Completed | None (Docker engine on host) | No | Low |
 | **Phase 5** | Redis Report Caching | Pending | `redis` (or `ioredis`) | No | Medium |
 | **Phase 6** | BullMQ Background Jobs | Pending | `bullmq` (+ `ioredis`) | No | Medium |
 | **Phase 7** | Doctor Role & Patient Authorization | Pending | None | Yes (`UserRole` enum + `DoctorPatient` link) | High |
@@ -87,18 +87,17 @@ Add responsive Daily Glucose Trend and Monthly Glucose Trend line charts to the 
 
 ---
 
-## Phase 4 — Docker Compose (Local Full-Stack Containerization)
+## Phase 4 — Docker Compose (Local Full-Stack Containerization) *(Completed)*
 
 ### Goal
-Provide a reproducible `docker-compose.yml` to run PostgreSQL, backend (`server`), and frontend (`client`) locally with one command while keeping existing local workflows working.
+Provide a reproducible `docker-compose.yml` to run PostgreSQL (`5433:5432`), Redis (`6380:6379` / internal `6379`), backend (`server`), and frontend (`client`, Nginx `3000:80`) without modifying existing local PostgreSQL or `.env` files.
 
-### Affected Files
-- **Root / Service Dockerfiles:**
-  - `docker-compose.yml` — services: `postgres` (with named volume & healthcheck), `server` (runs `prisma migrate deploy && node src/server.js`, depends on healthy `postgres`), `client` (Vite dev or Nginx production static build)
-  - `server/Dockerfile` — Node 20 Alpine image (`npm ci`, `npx prisma generate`)
-  - `client/Dockerfile` — Node 20 build + Nginx (with `try_files $uri /index.html;` for SPA routing) or dev server
-  - `.dockerignore` (root, `server/.dockerignore`, `client/.dockerignore`) — exclude `node_modules/`, `.env`, `dist/`
-  - `README.md` — add Docker Compose run instructions
+### Implemented Files
+- `docker-compose.yml` — isolated `postgres` (`postgres:15-alpine`), `redis` (`redis:7-alpine`), `server`, and `client` services with named volumes (`sweety_pgdata`, `sweety_redisdata`) and health checks
+- `server/Dockerfile` & `server/.dockerignore` — `node:20-slim` + `openssl`, `npm ci`, `npx prisma generate`, startup `npx prisma migrate deploy && node src/server.js`, `.env` excluded
+- `client/Dockerfile`, `client/nginx.conf`, & `client/.dockerignore` — multi-stage Vite build served by `nginx:1.27-alpine`, proxying `/api/*` to `http://server:5000` with SPA fallback
+- `.env.example` — added isolated Docker Compose placeholder variables
+- `docs/DOCKER_SETUP.md` — setup, build, start, stop (without `-v`), and troubleshooting guide
 - **Dependencies:** None in `package.json`.
 - **Risks & Compatibility:**
   - `bcrypt` is a native addon — building inside `node:20-alpine` may require `python3 make g++` if no musl prebuilt binary exists, whereas `node:20-slim` (Debian glibc) supports prebuilt `bcrypt` binaries reliably without build tools. Prefer `node:20-slim`.
