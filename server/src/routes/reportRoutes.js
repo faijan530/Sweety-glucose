@@ -2,7 +2,10 @@ const express = require('express');
 const reportController = require('../controllers/reportController');
 const { authenticate } = require('../middleware/authMiddleware');
 const { validate } = require('../middleware/validateMiddleware');
-const { reportQuerySchema } = require('../validators/reportValidator');
+const {
+  reportQuerySchema,
+  monthlyTrendQuerySchema,
+} = require('../validators/reportValidator');
 
 const router = express.Router();
 
@@ -22,6 +25,11 @@ router.get(
   '/monthly',
   validate(reportQuerySchema, 'query'),
   reportController.getPreviousMonthReport
+);
+router.get(
+  '/monthly-trend',
+  validate(monthlyTrendQuerySchema, 'query'),
+  reportController.getMonthlyTrendReport
 );
 
 module.exports = router;

@@ -10,7 +10,7 @@ This roadmap sequences the **7 planned enhancements** incrementally so each phas
 |---|---|---|---|---|---|
 | **Phase 1** | Pagination (`GET /api/readings`) | Completed | None | No | Low |
 | **Phase 2** | Frontend Tests (Vitest + RTL) | Completed | `vitest`, `@testing-library/react`, `@testing-library/jest-dom`, `@testing-library/user-event`, `jsdom` | No | Low |
-| **Phase 3** | Recharts Visualizations | Pending | `recharts` | No | Low–Medium |
+| **Phase 3** | Recharts Visualizations | Completed | `recharts` | No | Low–Medium |
 | **Phase 4** | Docker Compose | Pending | None (Docker engine on host) | No | Low |
 | **Phase 5** | Redis Report Caching | Pending | `redis` (or `ioredis`) | No | Medium |
 | **Phase 6** | BullMQ Background Jobs | Pending | `bullmq` (+ `ioredis`) | No | Medium |
@@ -60,21 +60,26 @@ Establish fast component and form-validation tests for `ReadingForm`, `Paginatio
 
 ---
 
-## Phase 3 — Recharts Dashboard & Report Visualizations
+## Phase 3 — Recharts Dashboard & Report Visualizations *(Completed)*
 
 ### Goal
-Add a responsive monthly glucose trend line chart (e.g., daily average / high / low over the selected month) to the Dashboard and/or Reports page without cluttering mobile screens.
+Add responsive Daily Glucose Trend and Monthly Glucose Trend line charts to the Dashboard using Recharts without inventing missing slots/dates or introducing clinical/medical judgments.
 
-### Affected Files
-- **Backend (minimal data endpoint or reuse):**
-  - `server/src/services/reportService.js` — either add daily series breakdown (`dailyBreakdown` or `GET /api/reports/trend?date=`) or compute from existing `GET /api/readings?from=&to=` if bounded to 1 month (max 124 rows/month!)
-  - `server/src/controllers/reportController.js` & `server/src/routes/reportRoutes.js` — if adding `GET /api/reports/trend?date=`
-  - `server/tests/reports.test.js` — verify trend series aggregation & user isolation
+### Implemented Files
+- **Backend:**
+  - `server/src/utils/dateUtils.js` — added `isValidMonthString`, `getMonthRange`, `getCurrentMonthString`
+  - `server/src/validators/reportValidator.js` — added `monthlyTrendQuerySchema` validating `?month=YYYY-MM`
+  - `server/src/services/reportService.js` — added `getMonthlyTrendReport` using Prisma `groupBy` on `readingDate` (`_avg.value`, `_count._all`) scoped to `userId`
+  - `server/src/controllers/reportController.js` & `server/src/routes/reportRoutes.js` — exposed protected `GET /api/reports/monthly-trend`
+  - `server/tests/reports.test.js` — verified auth, validation, daily average aggregation, user isolation, and empty months
 - **Frontend:**
-  - `client/package.json` — add `recharts`
-  - `client/src/services/report.service.js` (or `reading.service.js`) — fetch monthly trend series
-  - `client/src/components/reports/GlucoseTrendChart.jsx` — responsive Recharts `ResponsiveContainer` + `LineChart` with empty state
-  - `client/src/pages/Reports.jsx` (and optionally `client/src/pages/Dashboard.jsx`) — render chart section
+  - `client/package.json` — added `recharts`
+  - `client/src/services/report.service.js` — added `fetchMonthlyTrend`
+  - `client/src/utils/charts.js` — pure `transformDailyChartData` and `transformMonthlyChartData` helpers
+  - `client/src/components/reports/DailyGlucoseChart.jsx` — Recharts daily line chart (`mg/dL`, available slots only, custom tooltip)
+  - `client/src/components/reports/MonthlyGlucoseChart.jsx` — Recharts monthly average line chart (`mg/dL`, `<input type="month">`, no fake dates)
+  - `client/src/pages/Dashboard.jsx` — integrated Daily and Monthly Trend charts alongside summary cards
+  - `client/src/tests/Charts.test.jsx` & `client/src/tests/Dashboard.test.jsx` — 7 tests covering chart transformations, missing slots, empty/loading/error states, and date/month selection
 - **Dependencies (`client`):** `recharts`.
 - **Risks & Compatibility:**
   - **React 19 peer dependency warning:** Recharts `v2.x` historically declared `react: ^16 || ^17 || ^18` in peerDependencies (can fail `npm install` on strict peer resolution unless using `recharts@^2.15.0` or `recharts@^3.0.0` or `react-is` override). Verify clean `npm install` and `vite build` before adopting.

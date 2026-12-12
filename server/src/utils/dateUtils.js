@@ -1,6 +1,11 @@
 const env = require('../config/env');
 
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+function isValidMonthString(monthStr) {
+  return typeof monthStr === 'string' && MONTH_REGEX.test(monthStr);
+}
 
 function isValidDateString(dateStr) {
   if (typeof dateStr !== 'string' || !DATE_REGEX.test(dateStr)) {
@@ -44,6 +49,23 @@ function getMonthStartDate(dateStr) {
   return new Date(Date.UTC(year, month - 1, 1));
 }
 
+function getMonthRange(monthStr) {
+  const [year, month] = monthStr.split('-').map(Number);
+  const startDate = new Date(Date.UTC(year, month - 1, 1));
+  const endDate = new Date(Date.UTC(year, month, 0));
+
+  return {
+    year,
+    month,
+    startDate,
+    endDate,
+  };
+}
+
+function getCurrentMonthString(timeZone = env.appTimezone) {
+  return getTodayDateString(timeZone).slice(0, 7);
+}
+
 function getPreviousMonthRange(dateStr) {
   const [year, month] = dateStr.split('-').map(Number);
   const prevYear = month === 1 ? year - 1 : year;
@@ -62,10 +84,13 @@ function getPreviousMonthRange(dateStr) {
 
 module.exports = {
   isValidDateString,
+  isValidMonthString,
   parseUtcDate,
   formatDateOnly,
   getTodayDateString,
+  getCurrentMonthString,
   isFutureDate,
   getMonthStartDate,
+  getMonthRange,
   getPreviousMonthRange,
 };

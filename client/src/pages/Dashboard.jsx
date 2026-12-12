@@ -3,21 +3,31 @@ import { Link } from 'react-router-dom';
 import Button from '../components/common/Button';
 import ErrorMessage from '../components/common/ErrorMessage';
 import Loader from '../components/common/Loader';
+import DailyGlucoseChart from '../components/reports/DailyGlucoseChart';
 import DailyReadingList from '../components/reports/DailyReadingList';
+import MonthlyGlucoseChart from '../components/reports/MonthlyGlucoseChart';
 import ReportSummary from '../components/reports/ReportSummary';
 import { useAuth } from '../hooks/useAuth';
 import { getApiErrorMessage } from '../services/api';
-import { fetchDailyReport } from '../services/report.service';
+import {
+  fetchDailyReport,
+  fetchMonthlyTrend,
+} from '../services/report.service';
 import { getTodayDateString } from '../utils/date';
 
 export default function Dashboard() {
   const { user } = useAuth();
   const today = getTodayDateString();
+  const currentMonth = today.slice(0, 7);
 
   const [selectedDate, setSelectedDate] = useState(today);
+  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
   const [report, setReport] = useState(null);
+  const [monthlyTrend, setMonthlyTrend] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [trendLoading, setTrendLoading] = useState(true);
   const [error, setError] = useState('');
+  const [trendError, setTrendError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -46,6 +56,36 @@ export default function Dashboard() {
       active = false;
     };
   }, [selectedDate]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadMonthlyTrend() {
+      setTrendLoading(true);
+      setTrendError('');
+      try {
+        const data = await fetchMonthlyTrend(selectedMonth);
+        if (active) {
+          setMonthlyTrend(data);
+        }
+      } catch (err) {
+        if (active) {
+          setTrendError(
+            getApiErrorMessage(err, 'Failed to load monthly glucose trend')
+          );
+        }
+      } finally {
+        if (active) {
+          setTrendLoading(false);
+        }
+      }
+    }
+
+    loadMonthlyTrend();
+    return () => {
+      active = false;
+    };
+  }, [selectedMonth]);
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -106,6 +146,24 @@ export default function Dashboard() {
           <DailyReadingList readings={report?.readings || []} />
         </div>
       )}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <DailyGlucoseChart
+          readings={report?.readings || []}
+          selectedDate={selectedDate}
+          loading={loading}
+          error={error}
+        />
+
+        <MonthlyGlucoseChart
+          points={monthlyTrend?.points || []}
+          selectedMonth={selectedMonth}
+          maxMonth={currentMonth}
+          onMonthChange={setSelectedMonth}
+          loading={trendLoading}
+          error={trendError}
+        />
+      </div>
     </div>
   );
 }

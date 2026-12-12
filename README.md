@@ -143,18 +143,28 @@ Vite proxies `/api/*` requests to `http://localhost:5000`.
 
 ## Running Tests
 
-Backend integration tests use Jest and Supertest against PostgreSQL (`--runInBand` avoids parallel DB test interference):
+### Backend Tests (Jest + Supertest)
+
+Backend integration tests run against PostgreSQL (`--runInBand` avoids parallel DB test interference):
 
 ```bash
 cd server
 npm test
 ```
 
-The test suite covers:
+### Frontend Tests (Vitest + React Testing Library)
+
+```bash
+cd client
+npm test
+```
+
+The test suites cover:
 - Registration, duplicate email rejection (`409`), login, wrong password (`401`), and `/api/auth/me`
 - Unauthenticated access protection (`401`)
-- Reading creation, range/integer validation (`40–600`), future-date rejection, concurrent duplicate-slot rejection (`409`), cross-user isolation (`403`), collision-safe updates, and deletes
-- Daily, month-to-date, and previous-month report calculations (including leap-year February, January → December year rollover, and empty report states)
+- Reading creation, range/integer validation (`40–600`), future-date rejection, concurrent duplicate-slot rejection (`409`), cross-user isolation (`403`), collision-safe updates, deletes, and PostgreSQL pagination (`?page=&limit=`)
+- Daily, month-to-date, previous-month, and monthly-trend report calculations (including leap-year February, January → December year rollover, and empty report states)
+- Frontend form validation, pagination controls, chart data transformations, and Dashboard/Readings loading, empty, and error states
 
 ---
 
@@ -173,7 +183,7 @@ All protected routes require `Authorization: Bearer <token>`.
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
 | `POST` | `/api/readings` | Protected | Add reading (`date`, `timeSlot`, `value` 40–600) |
-| `GET` | `/api/readings` | Protected | List user readings (`?date=`, `?from=&to=`, `?timeSlot=`) |
+| `GET` | `/api/readings` | Protected | List paginated user readings (`?page=1&limit=20&date=&from=&to=&timeSlot=`) |
 | `GET` | `/api/readings/:id` | Protected | Fetch one reading owned by user |
 | `PUT` | `/api/readings/:id` | Protected | Update owned reading safely |
 | `DELETE` | `/api/readings/:id` | Protected | Delete owned reading |
@@ -186,6 +196,7 @@ Allowed `timeSlot` values: `MORNING_FASTING`, `AFTER_BREAKFAST`, `AFTER_LUNCH`, 
 | `GET` | `/api/reports/daily?date=YYYY-MM-DD` | Protected | Daily highest, lowest, average (1 decimal), count, and slot list |
 | `GET` | `/api/reports/month-to-date?date=YYYY-MM-DD` | Protected | Month 1st through `date` summary |
 | `GET` | `/api/reports/monthly?date=YYYY-MM-DD` | Protected | Complete previous calendar month summary relative to `date` |
+| `GET` | `/api/reports/monthly-trend?month=YYYY-MM` | Protected | Daily average readings across the selected month (dates with readings only) |
 
 ---
 

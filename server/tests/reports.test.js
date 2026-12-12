@@ -193,4 +193,42 @@ describe('Reporting API', () => {
       average: null,
     });
   });
+
+  test('returns monthly trend daily averages without inventing missing dates and enforces auth/isolation', async () => {
+    const unauth = await request(app).get('/api/reports/monthly-trend?month=2026-12');
+    expect(unauth.status).toBe(401);
+
+    const invalid = await request(app)
+      .get('/api/reports/monthly-trend?month=2026-13')
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(invalid.status).toBe(400);
+
+    const res = await request(app)
+      .get('/api/reports/monthly-trend?month=2026-12')
+      .set('Authorization', `Bearer ${tokenA}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.report).toEqual({
+      month: '2026-12',
+      startDate: '2026-12-01',
+      endDate: '2026-12-31',
+      points: [
+        { date: '2026-12-01', average: 95, readingCount: 1 },
+        { date: '2026-12-10', average: 123.7, readingCount: 3 },
+        { date: '2026-12-11', average: 200, readingCount: 1 },
+      ],
+    });
+
+    const emptyTrend = await request(app)
+      .get('/api/reports/monthly-trend?month=2026-08')
+      .set('Authorization', `Bearer ${tokenA}`);
+
+    expect(emptyTrend.status).toBe(200);
+    expect(emptyTrend.body.data.report).toEqual({
+      month: '2026-08',
+      startDate: '2026-08-01',
+      endDate: '2026-08-31',
+      points: [],
+    });
+  });
 });

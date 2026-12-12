@@ -3,6 +3,7 @@ const {
   parseUtcDate,
   formatDateOnly,
   getMonthStartDate,
+  getMonthRange,
   getPreviousMonthRange,
 } = require('../utils/dateUtils');
 const { TIME_SLOTS } = require('../validators/readingValidator');
@@ -108,8 +109,40 @@ async function getPreviousMonthReport(userId, dateStr) {
   };
 }
 
+async function getMonthlyTrendReport(userId, monthStr) {
+  const { startDate, endDate } = getMonthRange(monthStr);
+
+  const grouped = await prisma.glucoseReading.groupBy({
+    by: ['readingDate'],
+    where: {
+      userId,
+      readingDate: {
+        gte: startDate,
+        lte: endDate,
+      },
+    },
+    _avg: { value: true },
+    _count: { _all: true },
+    orderBy: { readingDate: 'asc' },
+  });
+
+  const points = grouped.map((row) => ({
+    date: formatDateOnly(row.readingDate),
+    average: roundToOneDecimal(row._avg.value),
+    readingCount: row._count._all,
+  }));
+
+  return {
+    month: monthStr,
+    startDate: formatDateOnly(startDate),
+    endDate: formatDateOnly(endDate),
+    points,
+  };
+}
+
 module.exports = {
   getDailyReport,
   getMonthToDateReport,
   getPreviousMonthReport,
+  getMonthlyTrendReport,
 };
