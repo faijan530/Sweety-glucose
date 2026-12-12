@@ -25,6 +25,12 @@ export default defineConfig(({ mode }) => {
           inline: ['@testing-library/jest-dom'],
         },
       },
+      coverage: {
+        provider: 'v8',
+        reporter: ['text', 'html'],
+        include: ['src/**/*.{js,jsx}'],
+        exclude: ['src/tests/**', 'src/main.jsx'],
+      },
     },
   };
 });

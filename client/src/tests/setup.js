@@ -10,6 +10,10 @@ if (!globalThis.ResizeObserver) {
   };
 }
 
+if (typeof window !== 'undefined') {
+  window.scrollTo = () => {};
+}
+
 afterEach(() => {
   cleanup();
 });

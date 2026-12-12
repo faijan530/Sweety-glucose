@@ -19,6 +19,7 @@ build/
 *.log
 npm-debug.log*
 coverage/
+client/coverage/
 server/coverage/
 
 # OS / Editor

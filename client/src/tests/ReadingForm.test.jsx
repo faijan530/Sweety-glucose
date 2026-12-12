@@ -1,19 +1,39 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
 import ReadingForm from '../components/readings/ReadingForm';
+import { validateReading } from '../utils/validation';
 
 describe('ReadingForm', () => {
-  test('shows validation error when glucose value is missing', async () => {
+  test('renders date, time slot, and glucose inputs and shows required errors on empty submit', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
 
     render(<ReadingForm defaultDate="2026-12-10" onSubmit={onSubmit} />);
 
+    expect(screen.getByLabelText(/^date$/i)).toHaveValue('2026-12-10');
+    expect(screen.getByLabelText(/time slot/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/glucose value/i)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/^date$/i), {
+      target: { value: '' },
+    });
     await user.click(screen.getByRole('button', { name: /add reading/i }));
 
+    expect(screen.getByText(/date is required/i)).toBeInTheDocument();
     expect(screen.getByText(/glucose value is required/i)).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  test('rejects invalid time slot in reading validation', () => {
+    const result = validateReading({
+      date: '2026-12-10',
+      timeSlot: 'INVALID_SLOT',
+      value: 110,
+    });
+
+    expect(result.isValid).toBe(false);
+    expect(result.errors.timeSlot).toMatch(/valid time slot/i);
   });
 
   test('rejects out-of-range and decimal glucose values', async () => {
