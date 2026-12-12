@@ -1,6 +1,8 @@
 const request = require('supertest');
 const app = require('../../src/app');
 const prisma = require('../../src/config/prisma');
+const { closeRedisClient } = require('../../src/config/redis');
+const { closeExportQueue } = require('../../src/jobs/exportQueue');
 
 async function cleanupByEmailPrefix(prefix) {
   await prisma.user.deleteMany({
@@ -25,6 +27,8 @@ async function registerTestUser(email, { name = 'Test User', password = 'Passwor
 }
 
 async function disconnectDb() {
+  await closeExportQueue();
+  await closeRedisClient();
   await prisma.$disconnect();
 }
 
