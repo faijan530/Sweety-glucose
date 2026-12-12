@@ -1,6 +1,6 @@
 # Sweety – Docker & Docker Compose Guide
 
-This guide explains how to build, run, and troubleshoot the containerized **Sweety** stack (`postgres`, `redis`, `server`, and `client`) safely without interfering with any existing local PostgreSQL database.
+This guide explains how to build, run, and troubleshoot the containerized **Sweety** stack (`postgres`, `redis`, `server`, `worker`, and `client`) safely without interfering with any existing local PostgreSQL database.
 
 ---
 
@@ -44,10 +44,11 @@ docker compose --env-file .env.docker.local up -d
 docker compose --env-file .env.docker.local ps
 ```
 
-All services should become healthy:
-- `postgres`: `pg_isready` passes
-- `redis`: `redis-cli ping` returns `PONG`
-- `server`: runs `npx prisma migrate deploy` and passes `GET /api/health`
+All services should start cleanly:
+- `postgres`: `pg_isready` passes (`healthy`)
+- `redis`: `redis-cli ping` returns `PONG` (`healthy`)
+- `server`: runs `npx prisma migrate deploy` and passes `GET /api/health` (`healthy`, mapped via `SERVER_PORT`, default `5000`, or `5050` if local `5000` is occupied)
+- `worker`: runs `node src/jobs/exportWorker.js` sharing the `sweety_exports` volume with `server` (`[ExportWorker] Listening on queue "monthly-report-export"`)
 - `client`: serves Vite production assets via Nginx on `http://localhost:3000` and proxies `/api/*` to `http://server:5000`
 
 ### Optional: Seed Demo Data into the Docker Database
