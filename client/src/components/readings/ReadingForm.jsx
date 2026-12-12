@@ -133,16 +133,17 @@ export default function ReadingForm({
           min="40"
           max="600"
           step="1"
-          placeholder="40 – 600"
+          placeholder="e.g. 110"
           value={value}
           onChange={(e) => setValue(e.target.value)}
           error={errors.value}
+          className="[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
         />
       </div>
 
       <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-slate-100 pt-4">
         <p className="text-xs text-slate-500">
-          One reading per slot per day · Allowed range: 40–600 mg/dL.
+          One reading per slot per day · Enter a single whole number between 40 and 600 (e.g. 110).
         </p>
         <Button
           type="submit"
