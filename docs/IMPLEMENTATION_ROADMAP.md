@@ -9,7 +9,7 @@ This roadmap sequences the **7 planned enhancements** incrementally so each phas
 | Phase | Enhancement | Status | New Dependencies | DB Migration? | Risk Level |
 |---|---|---|---|---|---|
 | **Phase 1** | Pagination (`GET /api/readings`) | Completed | None | No | Low |
-| **Phase 2** | Frontend Tests (Vitest + RTL) | Pending | `vitest`, `@testing-library/react`, `@testing-library/jest-dom`, `@testing-library/user-event`, `jsdom` | No | Low |
+| **Phase 2** | Frontend Tests (Vitest + RTL) | Completed | `vitest`, `@testing-library/react`, `@testing-library/jest-dom`, `@testing-library/user-event`, `jsdom` | No | Low |
 | **Phase 3** | Recharts Visualizations | Pending | `recharts` | No | Low–Medium |
 | **Phase 4** | Docker Compose | Pending | None (Docker engine on host) | No | Low |
 | **Phase 5** | Redis Report Caching | Pending | `redis` (or `ioredis`) | No | Medium |
@@ -41,18 +41,19 @@ Add validated pagination (`?page=1&limit=20`) to `GET /api/readings` and render 
 
 ---
 
-## Phase 2 — Frontend Tests (Vitest + React Testing Library)
+## Phase 2 — Frontend Tests (Vitest + React Testing Library) *(Completed)*
 
 ### Goal
-Establish fast component and form-validation tests for `ReadingForm` (and auth/list components) using Vitest and React Testing Library.
+Establish fast component and form-validation tests for `ReadingForm`, `Pagination`, and `Readings` page interactions using Vitest and React Testing Library.
 
-### Affected Files
+### Implemented Files
 - **Frontend:**
-  - `client/package.json` — add `"test": "vitest run"` and `"test:watch": "vitest"`
-  - `client/vite.config.js` — add `test` block (`environment: 'jsdom'`, `setupFiles: './src/tests/setup.js'`, `globals: true`)
-  - `client/src/tests/setup.js` — import `@testing-library/jest-dom`
-  - `client/src/tests/ReadingForm.test.jsx` — test required field errors, range (`40–600`) validation, future-date rejection, valid create submit payload, and edit mode prefill/submit
-  - `client/src/tests/Login.test.jsx` *(optional follow-up)* — test validation and API error rendering
+  - `client/package.json` — added `"test": "vitest run"` and `"test:watch": "vitest"` plus React 19-compatible Vitest & RTL devDependencies
+  - `client/vite.config.js` — configured `test` (`environment: 'jsdom'`, `globals: true`, `setupFiles: './src/tests/setup.js'`, `server.deps.inline: ['@testing-library/jest-dom']`)
+  - `client/src/tests/setup.js` — configured `@testing-library/jest-dom/vitest` and RTL `cleanup()`
+  - `client/src/tests/ReadingForm.test.jsx` — 6 tests covering required validation, range (`40–600`) & whole-number checks, future-date rejection, create submit & reset, edit prefill/update/cancel, and API error + submitting disabled state
+  - `client/src/tests/Pagination.test.jsx` — 3 tests covering empty hiding, page indicator + Previous/Next callbacks, and boundary/disabled button states
+  - `client/src/tests/Readings.test.jsx` — 2 tests covering paginated page navigation, date filter resetting page to `1` + empty state, and error alert rendering
 - **Dependencies (`client` devDependencies):** `vitest`, `@testing-library/react`, `@testing-library/jest-dom`, `@testing-library/user-event`, `jsdom`.
 - **Risks & Compatibility:**
   - Project uses **React 19 (`^19.0.0`)** — install `@testing-library/react@^16.2.0` (which supports React 19) and a `vitest` version compatible with Vite `^6.2.2` (`vitest@^3.0.0`).

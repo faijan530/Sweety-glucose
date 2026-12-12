@@ -16,5 +16,15 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
+    test: {
+      environment: 'jsdom',
+      globals: true,
+      setupFiles: './src/tests/setup.js',
+      server: {
+        deps: {
+          inline: ['@testing-library/jest-dom'],
+        },
+      },
+    },
   };
 });
